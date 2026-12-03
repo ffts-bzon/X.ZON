@@ -104,13 +104,14 @@ const svS=()=>{lss('xzon.st',JSON.stringify(ST));syncNote('st')};
 /* v63: source-independent tracks. Every track carries src (provider id), pid (that provider's own track id) and ext
    (provider-specific extras, e.g. a stream/web URL). Local tracks keep their original id ("name|size") untouched; for them
    pid===id and ext is empty, so all existing saved data, playlists and statistics keep working. Provider adapters are registered below for active sources. */
-const SRC={LOCAL:'local',AUDIUS:'audius',JAMENDO:'jamendo',SPOTIFY:'spotify',ITUNES:'itunes'};
+const SRC={LOCAL:'local',AUDIUS:'audius',JAMENDO:'jamendo',SPOTIFY:'spotify',ITUNES:'itunes',SERVER:'server'};
 const SRC_INFO={
  local:{label:'This device',audio:'blob',playable:true},
  audius:{label:'Audius',audio:'remote',playable:true},
  jamendo:{label:'Jamendo',audio:'remote',playable:true},
  spotify:{label:'Spotify',audio:'none',playable:false}/* metadata reference only; Spotify audio is never played */,
- itunes:{label:'Apple/iTunes',audio:'remote',playable:true}
+ itunes:{label:'Apple/iTunes',audio:'remote',playable:true},
+ server:{label:'My library',audio:'remote',playable:true}   /* v172: your own library server */
 };
 const srcOf=t=>t&&SRC_INFO[t.src]?t.src:SRC.LOCAL;
 const isLocal=t=>srcOf(t)===SRC.LOCAL;
@@ -2944,7 +2945,7 @@ const _mf=morphFinish;morphFinish=function(){clearGhosts();return _mf.apply(this
  'use strict';
  window.__XZ_HOME_SRC=window.__XZ_HOME_SRC||{};const XZAD={tracks:[],state:'idle',error:'',updated:0,lastAttempt:0,busy:false,ttl:20*60*1000,errorTtl:2*60*1000,controller:null};
  const safeText=v=>typeof H==='function'?H(String(v==null?'':v)):String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- function xzArt(t){const u=t&&t.ext&&t.ext.art;return u&&/^https:\/\//i.test(u)?`<img src="${safeText(u)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:12px">`:'♫'}
+ function xzArt(t){const u=t&&t.ext&&t.ext.art;return u&&/^https:\/\//i.test(u)?`<img src="${safeText(u)}" alt="" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;border-radius:12px">`:'♫'}
  function xzRender(){const el=document.getElementById('xz-audius-discovery');if(!el)return;
   if(XZAD.busy&&!XZAD.tracks.length){el.innerHTML='<p class="mu" role="status">Loading live tracks from Audius…</p>';return}
   if(XZAD.error&&!XZAD.tracks.length){el.innerHTML=`<p class="mu">${safeText(XZAD.error)}</p><button class="btn g" data-act="xzAudiusRetry">Retry</button>`;return}
@@ -2980,7 +2981,7 @@ const _mf=morphFinish;morphFinish=function(){clearGhosts();return _mf.apply(this
 (()=>{
  const XZNEW={tracks:[],busy:false,error:'',loadedAt:0,lastTry:0,timeoutMs:9000,cacheMs:1200000,errorCacheMs:120000,controller:null};
  const esc=v=>typeof H==='function'?H(String(v==null?'':v)):String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const art=t=>{const u=t&&t.ext&&t.ext.art;return u&&/^https:\/\//i.test(u)?`<img src="${esc(u)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:12px">`:'♫'};
+ const art=t=>{const u=t&&t.ext&&t.ext.art;return u&&/^https:\/\//i.test(u)?`<img src="${esc(u)}" alt="" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;border-radius:12px">`:'♫'};
  function render(){const el=document.getElementById('xz-audius-latest');if(!el)return;if(XZNEW.busy&&!XZNEW.tracks.length){el.innerHTML='<p class="mu" role="status">Loading recent Audius tracks…</p>';return}if(XZNEW.error&&!XZNEW.tracks.length){el.innerHTML=`<p class="mu">${esc(XZNEW.error)}</p><button class="btn g" data-act="xzLatestRetry">Retry</button>`;return}if(!XZNEW.tracks.length){el.innerHTML='<p class="mu">No recent tracks available.</p>';return}el.innerHTML=`<div class="bar" style="justify-content:space-between;margin:4px 0 10px"><small class="mu">Recently added · Audius</small><button class="btn g" data-act="xzLatestPlayAll">Play all</button></div><div class="hs">${XZNEW.tracks.map((t,i)=>`<div class="tile" role="button" tabindex="0" data-act="xzLatestPlay" data-i="${i}" aria-label="Play ${esc(t.title)}"><div class="art" style="${typeof tint==='function'?tint(t):''}">${art(t)}</div><b>${esc(t.title)}</b><small>${esc(t.artist||'Unknown artist')}</small><small class="mu">Audius · Recent</small></div>`).join('')}</div>`}
  async function load(force){if(XZNEW.busy)return;if(!force&&XZNEW.tracks.length&&Date.now()-XZNEW.loadedAt<XZNEW.cacheMs){render();return}if(!force&&XZNEW.error&&Date.now()-XZNEW.lastTry<XZNEW.errorCacheMs){render();return}XZNEW.busy=true;XZNEW.error='';XZNEW.lastTry=Date.now();XZNEW.controller=new AbortController();render();let timer=0;try{const u=new URL(AUDIUS_CFG.base+'/tracks/latest');u.searchParams.set('limit','30');u.searchParams.set('app_name',AUDIUS_CFG.appName);const r=await Promise.race([fetch(u.toString(),{signal:XZNEW.controller.signal,headers:{Accept:'application/json'}}),new Promise((_,reject)=>{timer=setTimeout(()=>{XZNEW.controller&&XZNEW.controller.abort();reject(new Error('Latest Audius feed timed out'))},XZNEW.timeoutMs)})]);if(!r.ok)throw new Error(r.status===429?'Audius rate limit reached':'Audius latest feed failed ('+r.status+')');const j=await r.json();if(!j||!Array.isArray(j.data))throw new Error('Malformed Audius latest response');const tracks=j.data.map((x,i)=>{const raw=audiusToRaw(x,i);if(!raw)return null;const rr=makeResult(raw,SRC.AUDIUS,false);return rr?resultToTrack(rr):null}).filter(t=>t&&t.id&&t.title&&t.ext);const seen=new Set();XZNEW.tracks=tracks.filter(t=>!seen.has(t.id)&&!(Array.isArray(window.__XZON_TREND_IDS)&&window.__XZON_TREND_IDS.includes(t.id))&&seen.add(t.id)).slice(0,18);XZNEW.tracks.forEach(t=>{t.ext.temp=1;T.set(t.id,t);if(t.ext.art)ART.set(t.id,t.ext.art)});XZNEW.loadedAt=Date.now()}catch(e){XZNEW.error=e&&e.message?e.message:'Audius recent tracks unavailable'}finally{clearTimeout(timer);XZNEW.busy=false;XZNEW.controller=null;if(view==='home'){render();try{xzWarmHome()}catch(e){}}}}
  function play(i){const t=XZNEW.tracks[Number(i)];if(t){const ids=XZNEW.tracks.map(x=>{T.set(x.id,x);return x.id});playQ(ids,Math.max(0,ids.indexOf(t.id)))}}function playAll(){const ids=XZNEW.tracks.map(t=>{T.set(t.id,t);return t.id});if(ids.length)playQ(ids,0)}
@@ -4699,7 +4700,7 @@ vSet=function(){try{
  [row('Privacy','No account, no tracking. Songs and stats stay in this browser.','')+
   row('Keyboard shortcuts','Space, arrows, N, P, M','<button type="button" class="pill" data-xsk>View</button>')+
   row('Backups','Hold details, not audio. Add the same songs again after restoring.','')+
-  row('Version','','<small class="mu">X.ZON v162</small>')]
+  row('Version','','<small class="mu">X.ZON v174</small>')]
  ];
  const sec=G.map((b,i)=>`<section class="s3-grp ${i===cur?'cur':''} ${open.has(i)?'':'s3-col'}" id="s3-${i}" data-i="${i}"><button type="button" class="s3-h" data-s3t="${i}" aria-expanded="${open.has(i)}"><span>${NAMES[i]}</span>${ic('chev',18)}</button><div class="s3-list">${b.join('')}</div></section>`).join('');
  const nav=NAMES.map((n,i)=>`<button type="button" data-s3n="${i}" class="${i===cur?'on':''}">${n}</button>`).join('');
@@ -5036,6 +5037,273 @@ html body #pl#pl .player-topbar .ib{flex:none!important;width:44px!important;hei
 html body #pl#pl .player-top-label{flex:1 1 auto;min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html body #pl#pl .pt-act{flex:none;gap:0}
 </style>
+<style id="xz-s3a">/* Session 3a (v171): lite = a real lean tier. Surfaces only: no blur, hairline instead of glass, no soft shadows, no will-change. Motion stays on (3b). Scoped to html.lite, so the normal look is untouched. */
+html.lite:not(#a):not(#b):not(#c):not(#d):not(#e):not(#f):not(#g):not(#h):not(#i) *,html.lite:not(#a):not(#b):not(#c):not(#d):not(#e):not(#f):not(#g):not(#h):not(#i) *::before,html.lite:not(#a):not(#b):not(#c):not(#d):not(#e):not(#f):not(#g):not(#h):not(#i) *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;will-change:auto!important;text-shadow:none!important}
+html.lite:not(#a):not(#b):not(#c):not(#d):not(#e):not(#f):not(#g):not(#h):not(#i) *:not(.on):not(.sel):not(.active):not(.act):not([aria-pressed="true"]):not([aria-current]):not([aria-selected="true"]):not(:focus-visible):not(.pl-drag),html.lite:not(#a):not(#b):not(#c):not(#d):not(#e):not(#f):not(#g):not(#h):not(#i) *:not(.on):not(.sel):not(.active):not(.act):not([aria-pressed="true"]):not([aria-current]):not([aria-selected="true"]):not(:focus-visible):not(.pl-drag)::before,html.lite:not(#a):not(#b):not(#c):not(#d):not(#e):not(#f):not(#g):not(#h):not(#i) *:not(.on):not(.sel):not(.active):not(.act):not([aria-pressed="true"]):not([aria-current]):not([aria-selected="true"]):not(:focus-visible):not(.pl-drag)::after{box-shadow:none!important}
+html.lite:not(#a):not(#b):not(#c):not(#d):not(#e):not(#f):not(#g):not(#h):not(#i) :is(#nav,#mini,#toast,#import-progress,.sh .sb,.menu,.sheet,.dg,#xz-ytp){background-color:var(--sf)!important;box-shadow:inset 0 0 0 1px var(--ln)!important}
+html.lite:not(#a):not(#b):not(#c):not(#d):not(#e):not(#f):not(#g):not(#h):not(#i) :is(.hd,#main>.hd){background-color:var(--bg)!important;box-shadow:inset 0 -1px 0 var(--ln)!important}
+html.lite:not(#a):not(#b):not(#c):not(#d):not(#e):not(#f):not(#g):not(#h):not(#i) :is(.pill,.ib,#pf){box-shadow:inset 0 0 0 1px var(--ln)!important}
+html.lite:not(#a):not(#b):not(#c):not(#d):not(#e):not(#f):not(#g):not(#h):not(#i) .sh{background-color:rgba(0,0,0,.42)!important}
+html.lite:not(#a):not(#b):not(#c):not(#d):not(#e):not(#f):not(#g):not(#h):not(#i) .xz-hero-bg{display:none!important;filter:none!important}
+html.lite:not(#a):not(#b):not(#c):not(#d):not(#e):not(#f):not(#g):not(#h):not(#i):not(#g) body.morphing :is(#mini,#pl,#fullCover,#sharedCover){will-change:transform,opacity!important}
+</style>
+
+<!-- X.ZON v174: library server (v2 provider API, keep-alive) + catalog search (iTunes first, MusicBrainz fallback) + "Get" to server -->
+<style id="xzs-css">
+#xzs-ov{position:fixed;inset:0;z-index:99990;background:var(--bg);color:var(--tx);display:flex;flex-direction:column;padding:calc(10px + var(--st)) 0 calc(10px + var(--sa))}
+#xzs-ov[hidden]{display:none}
+#xzs-ov .xh{display:flex;gap:8px;align-items:center;padding:6px 14px}
+#xzs-ov .xh input{flex:1;min-width:0;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--ln);background:var(--sf);font-size:16px}
+#xzs-ov .xt{display:flex;gap:6px;padding:4px 14px 8px}
+#xzs-ov .xb{flex:1;overflow:auto;padding:0 14px 24px;-webkit-overflow-scrolling:touch}
+.xzs-chip,.xzs-btn{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--ln);background:transparent}
+.xzs-chip.on{background:var(--ac);color:var(--on-ac,#fff);border-color:transparent}
+.xzs-btn{background:var(--ac);color:var(--on-ac,#fff);border-color:transparent;font-weight:600;white-space:nowrap}
+.xzs-btn[disabled]{opacity:.55}.xzs-btn.ok{background:transparent;color:var(--ac);border-color:var(--ac)}
+.xzs-btn.er{background:transparent;color:#b3261e;border-color:#b3261e}
+.xzs-r{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--ln)}
+.xzs-r:first-child{border-top:0}
+.xzs-r .ar{width:52px;height:52px;border-radius:8px;background:var(--sc);flex:none;overflow:hidden}
+.xzs-r .ar img{width:100%;height:100%;object-fit:cover;display:block}
+.xzs-r .tx{flex:1;min-width:0;cursor:default}.xzs-r .tx[data-xzs]{cursor:pointer}
+.xzs-r .tx b,.xzs-r .tx small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xzs-note{font-size:12.5px;color:var(--mu);margin:6px 0 10px}
+.xzs-src{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--ln);color:var(--mu)}
+.xzs-more{display:block;width:100%;margin:12px 0 4px}
+</style>
+<script id="xzs-server">
+(()=>{try{
+/* ---------- settings + connection ---------- */
+const K_URL='xz.server.url',K_TOK='xz.server.token';
+const X={url:'',token:'',ok:false,info:null};
+const lsr=k=>{try{return localStorage.getItem(k)||''}catch(e){return''}},lsw=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}};
+const cleanUrl=u=>{u=String(u||'').trim();if(!u)return'';if(!/^https?:\/\//i.test(u))u='http://'+u;try{const p=new URL(u);return p.origin+p.pathname.replace(/\/+$/,'')}catch(e){return''}};
+const tq=sep=>X.token?sep+'token='+encodeURIComponent(X.token):'';
+/* GET requests carry no custom headers (so no CORS preflight); a timestamp keeps them fresh instead of cache:'no-store'. */
+const api=(p,o)=>{const get=!(o&&o.method&&o.method!=='GET'),q=[];if(X.token)q.push('token='+encodeURIComponent(X.token));if(get)q.push('_='+Date.now());return fetch(X.url+p+(q.length?(p.includes('?')?'&':'?')+q.join('&'):''),o||{})};
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+X.url=cleanUrl(lsr(K_URL));X.token=lsr(K_TOK);
+function applyServer(){try{if(/^http:/i.test(X.url))REMOTE_CFG.allowHttp=true}catch(e){}}
+async function ping(){X.err='';if(!X.url){X.ok=false;X.info=null;return false}
+ try{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);let r;
+  try{r=await fetch(X.url+'/api/health?_='+Date.now(),{signal:c.signal})}finally{clearTimeout(t)}
+  if(!r.ok){X.err='the address answered with error '+r.status;X.ok=false;X.info=null;return false}
+  if(!/json/i.test(r.headers.get('content-type')||'')){X.err='that address returned a web page, not the server (is the port set to Public?)';X.ok=false;X.info=null;return false}
+  const j=await r.json();X.ok=!!(j&&j.ok);X.info=j;if(!X.ok)X.err='unexpected answer from the server'}
+ catch(e){X.ok=false;X.info=null;X.err=e&&e.name==='AbortError'?'no answer after 8 seconds':'the browser blocked or could not reach it ('+((e&&e.message)||'network error')+')'}
+ return X.ok}
+/* If the player is opened FROM the server (http://host:8787/), connect to it automatically. */
+(async()=>{if(!X.url&&/^https?:$/.test(location.protocol)){try{const r=await fetch(location.origin+'/api/health',{cache:'no-store'});const j=await r.json();if(j&&j.ok&&j.version){X.url=location.origin;lsw(K_URL,X.url)}}catch(e){}}applyServer();ping()})();
+applyServer();
+
+/* ---------- 1. server as a music source (search + playback) ---------- */
+SRC.SERVER='server';   /* SRC_INFO.server is declared next to the other sources so saved server songs survive a reload */
+if(!SEARCH_SOURCES.includes('server'))SEARCH_SOURCES.push('server');
+const artFor=t=>t.hasArt?X.url+'/api/art/'+t.id+tq('?'):'';
+registerSearchProvider('server',async(q,o)=>{
+ if(!X.url)throw new Error('Library server is not set up');
+ const r=await api('/api/library?q='+encodeURIComponent(q),{signal:o&&o.signal});
+ if(!r.ok)throw new Error(r.status===401?'Library server needs its access token':'Library server returned '+r.status);
+ const j=await r.json();
+ return(j.tracks||[]).slice(0,60).map(t=>({pid:t.id,title:t.title,artist:t.artist,album:t.album,dur:t.dur,ext:{art:artFor(t)}}))});
+registerStreamResolver('server',async t=>{
+ if(!X.url)throw Object.assign(new Error('not set up'),{xzReason:'gone'});
+ return{url:X.url+'/api/stream/'+encodeURIComponent(t.pid)+tq('?'),tier:'My library'}});
+if(!OL_FULL.includes('server'))OL_FULL.unshift('server');
+{const run=OLS.run.bind(OLS);OLS.run=function(q,o){o=Object.assign({},o||{});if(X.url&&Array.isArray(o.sources)&&!o.sources.includes('server'))o.sources=['server',...o.sources];return run(q,o)}}
+
+/* Copy server songs into the X.ZON library (so they show under Songs, in playlists, stats, etc.). */
+async function syncLibrary(quiet){
+ if(!X.url){toast('Set your library server first');return 0}
+ let j;try{const r=await api('/api/library?rescan=1');if(!r.ok)throw 0;j=await r.json()}catch(e){if(!quiet)toast('Could not reach the library server');return 0}
+ let n=0;
+ for(const t of j.tracks||[]){const id=trackIdFor('server',t.id);if(T.has(id)){const o=T.get(id);if(o&&o.ext&&o.ext.temp){promoteRemote(o)}continue}
+  const art=artFor(t);
+  const tr=normalizeTrack({id,title:t.title,artist:t.artist||'Unknown artist',album:t.album||'',genre:'Unknown',folder:'My library',lyrics:'',dur:t.dur||0,added:Date.now(),plays:0,skips:0,fav:0,last:0,src:'server',pid:t.id,ext:art?{art}:{}});
+  T.set(id,tr);if(art){ART.set(id,art);try{put('art',id,art).catch(()=>{})}catch(e){}}try{svM(tr)}catch(e){}n++}
+ if(n){try{R(true)}catch(e){}}
+ if(!quiet)toast(n?n+' song'+(n===1?'':'s')+' added from your server':'Library is already up to date');
+ return n}
+
+/* ---------- 2. catalog search: iTunes first, MusicBrainz as backup ---------- */
+const big=u=>typeof u==='string'?u.replace(/\/\d+x\d+bb\.(jpg|png)$/i,'/600x600bb.jpg'):'';
+const yr=d=>{const m=/^(\d{4})/.exec(d||'');return m?m[1]:''};
+async function jget(url,signal){const r=await fetch(url,{signal,headers:{Accept:'application/json'}});if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
+const itu=url=>{const u=new URL(url);u.searchParams.set('country','US');return u.toString()};
+const ITUNES={
+ async search(q,tab,signal){
+  const ent={songs:'song',albums:'album',artists:'musicArtist'}[tab],u=new URL('https://itunes.apple.com/search');
+  u.searchParams.set('term',q);u.searchParams.set('entity',ent);u.searchParams.set('limit','25');u.searchParams.set('country','US');
+  const j=await jget(u.toString(),signal);
+  return(j.results||[]).map(x=>{
+   if(tab==='songs'&&x.wrapperType==='track'&&x.trackName)return{kind:'song',title:x.trackName,artist:x.artistName,album:x.collectionName||'',art:big(x.artworkUrl100),dur:(x.trackTimeMillis||0)/1000,year:yr(x.releaseDate),sub:x.primaryGenreName||''};
+   if(tab==='albums'&&x.collectionName&&x.wrapperType==='collection')return{kind:'album',title:x.collectionName,artist:x.artistName,art:big(x.artworkUrl100),count:x.trackCount||0,year:yr(x.releaseDate),id:x.collectionId,prov:'itunes'};
+   if(tab==='artists'&&x.artistName&&x.wrapperType==='artist')return{kind:'artist',title:x.artistName,sub:x.primaryGenreName||'',id:x.artistId,prov:'itunes'};
+   return null}).filter(Boolean)},
+ async albumTracks(a,signal){
+  const j=await jget(itu('https://itunes.apple.com/lookup?id='+a.id+'&entity=song'),signal);
+  return(j.results||[]).filter(x=>x.wrapperType==='track'&&x.trackName).map(x=>({kind:'song',title:x.trackName,artist:x.artistName,album:x.collectionName||a.title,art:big(x.artworkUrl100)||a.art,dur:(x.trackTimeMillis||0)/1000,year:yr(x.releaseDate),sub:'Track '+(x.trackNumber||'')}))},
+ async artistAlbums(a,signal){
+  const j=await jget(itu('https://itunes.apple.com/lookup?id='+a.id+'&entity=album&limit=40'),signal);
+  return(j.results||[]).filter(x=>x.wrapperType==='collection'&&x.collectionName).map(x=>({kind:'album',title:x.collectionName,artist:x.artistName,art:big(x.artworkUrl100),count:x.trackCount||0,year:yr(x.releaseDate),id:x.collectionId,prov:'itunes'}))}
+};
+/* MusicBrainz: free, no key, CORS-enabled. Rate limit is ~1 request/second, so calls are spaced out. */
+let mbLast=0;
+async function mbGet(path,signal){const wait=1100-(Date.now()-mbLast);if(wait>0)await sleep(wait);mbLast=Date.now();return jget('https://musicbrainz.org/ws/2/'+path+(path.includes('?')?'&':'?')+'fmt=json',signal)}
+const ac=x=>(x||[]).map(c=>c.name||(c.artist&&c.artist.name)||'').filter(Boolean).join(', ');
+const lucene=q=>q.replace(/[+\-&|!(){}\[\]^"~*?:\\\/]/g,' ').replace(/\s+/g,' ').trim();
+const MB={
+ async search(q,tab,signal){
+  const type={songs:'recording',albums:'release-group',artists:'artist'}[tab],j=await mbGet(type+'?limit=25&query='+encodeURIComponent(lucene(q)),signal);
+  if(tab==='songs')return(j.recordings||[]).filter(r=>r.title).map(r=>{const rel=(r.releases||[])[0];return{kind:'song',title:r.title,artist:ac(r['artist-credit']),album:rel?rel.title:'',art:rel?'https://coverartarchive.org/release/'+rel.id+'/front-500':'',dur:(r.length||0)/1000,year:yr(r['first-release-date']),sub:''}});
+  if(tab==='albums')return(j['release-groups']||[]).filter(r=>r.title).map(r=>({kind:'album',title:r.title,artist:ac(r['artist-credit']),art:'https://coverartarchive.org/release-group/'+r.id+'/front-500',count:0,year:yr(r['first-release-date']),id:r.id,prov:'mb'}));
+  return(j.artists||[]).filter(r=>r.name).map(r=>({kind:'artist',title:r.name,sub:r.disambiguation||r.type||'',id:r.id,prov:'mb'}))},
+ async albumTracks(a,signal){
+  const rl=await mbGet('release?release-group='+a.id+'&limit=1',signal),rel=(rl.releases||[])[0];if(!rel)return[];
+  const j=await mbGet('release/'+rel.id+'?inc=recordings+artist-credits',signal),out=[];
+  for(const m of j.media||[])for(const t of m.tracks||[])out.push({kind:'song',title:t.title,artist:ac(t['artist-credit'])||a.artist,album:a.title,art:a.art,dur:(t.length||0)/1000,year:a.year,sub:'Track '+(t.number||'')});
+  return out},
+ async artistAlbums(a,signal){
+  const j=await mbGet('release-group?artist='+a.id+'&type=album&limit=40',signal);
+  return(j['release-groups']||[]).filter(r=>r.title).map(r=>({kind:'album',title:r.title,artist:a.title,art:'https://coverartarchive.org/release-group/'+r.id+'/front-500',count:0,year:yr(r['first-release-date']),id:r.id,prov:'mb'}))}
+};
+const PROV={itunes:ITUNES,mb:MB},PLAB={itunes:'Apple',mb:'MusicBrainz (backup)'};
+
+/* ---------- 3. downloads via the server ---------- */
+const JOBMAP=new Map();   /* key -> {id,state,error} */
+const jkey=m=>(m.artist||'')+'|'+(m.title||'')+'|'+(m.url||'');
+async function sendGet(m){
+ const k=jkey(m),cur=JOBMAP.get(k);if(cur&&(cur.state==='queued'||cur.state==='running'))return;
+ if(!X.url){toast('Set up your library server in Settings first');return}
+ JOBMAP.set(k,{state:'queued'});paintJobs();
+ try{
+  const body=m.url?{url:m.url}:{query:(m.artist?m.artist+' - ':'')+m.title,title:m.title,artist:m.artist,album:m.album,art:m.art};
+  const r=await api('/api/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r.ok)throw new Error(r.status===401?'Wrong access token':'Server said '+r.status);
+  const j=await r.json();JOBMAP.set(k,{id:j.id,state:j.state,error:j.error,title:m.title});
+ }catch(e){JOBMAP.set(k,{state:'error',error:e.message||'Could not reach the server'})}
+ paintJobs();pollJobs()}
+let polling=false;
+async function pollJobs(){
+ if(polling)return;polling=true;
+ try{while([...JOBMAP.values()].some(j=>j.id&&(j.state==='queued'||j.state==='running'))){
+  for(const [k,j] of JOBMAP){if(!j.id||!(j.state==='queued'||j.state==='running'))continue;
+   try{const r=await api('/api/jobs/'+j.id);if(r.ok){const n=await r.json();const was=j.state;Object.assign(j,{state:n.state,error:n.error});
+     if(n.state==='done'&&was!=='done'){await syncLibrary(true);toast('Added “'+(j.title||'song')+'”')}
+     if(n.state==='error')toast('Download failed: '+(n.error||'unknown error').slice(0,120))}}catch(e){}}
+  paintJobs();await sleep(1500)}}
+ finally{polling=false}}
+
+/* ---------- 4. overlay UI ---------- */
+const C={tab:'songs',q:'',items:[],prov:'',busy:false,err:'',stack:[],ctl:null,hint:''};
+function ov(){let e=document.getElementById('xzs-ov');if(e)return e;e=document.createElement('div');e.id='xzs-ov';e.hidden=true;e.setAttribute('role','dialog');e.setAttribute('aria-label','Find music');
+ e.innerHTML='<div class="xh"><button class="xzs-chip" data-xzs="close" aria-label="Close">✕</button><input id="xzs-q" type="search" inputmode="search" enterkeyhint="search" placeholder="Song, artist, album, or paste a link" autocomplete="off" aria-label="Search catalog"><button class="xzs-btn" data-xzs="go">Search</button></div><div class="xt" id="xzs-t"></div><div class="xb" id="xzs-b"></div>';
+ document.body.appendChild(e);return e}
+const tabs=()=>[['songs','Songs'],['albums','Albums'],['artists','Artists']].map(([k,l])=>`<button class="xzs-chip ${C.tab===k?'on':''}" data-xzs="tab" data-k="${k}">${l}</button>`).join('');
+function btnFor(m){const j=JOBMAP.get(jkey(m)),s=j&&j.state;
+ const lab=!s?'Get':s==='queued'?'Queued…':s==='running'?'Downloading…':s==='done'?'✓ In library':'Retry';
+ const cls=s==='done'?'ok':s==='error'?'er':'';
+ return`<button class="xzs-btn ${cls}" data-xzs="get" ${s==='queued'||s==='running'?'disabled':''} ${j&&j.error?`title="${esc(j.error)}"`:''}>${lab}</button>`}
+function rowHtml(m,i){
+ const art=m.art?`<img src="${esc(m.art)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:'';
+ const sub=[m.artist,m.kind==='song'?m.album:'',m.year,m.kind==='song'&&m.dur?fT(m.dur):'',m.kind==='album'&&m.count?m.count+' tracks':'',m.sub].filter(Boolean).join(' · ');
+ const nav=m.kind!=='song';
+ return`<div class="xzs-r" data-i="${i}"><div class="ar">${art}</div><div class="tx" ${nav?'data-xzs="open"':''}><b>${esc(m.title)}</b><small>${esc(sub)}</small></div>${m.kind==='song'?btnFor(m):m.kind==='album'?`<button class="xzs-btn" data-xzs="getall">Get album</button>`:'<span class="mu">›</span>'}</div>`}
+function paint(){
+ const e=ov(),t=e.querySelector('#xzs-t'),b=e.querySelector('#xzs-b');if(!t||!b)return;
+ const top=C.stack.length?C.stack[C.stack.length-1]:null;
+ t.innerHTML=top?`<button class="xzs-chip" data-xzs="back">‹ Back</button><b style="align-self:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(top.title)}</b>`:tabs();
+ let h='';
+ if(!X.url)h+='<p class="xzs-note">No library server is set up yet, so “Get” is unavailable. Open Settings → Sources and keys → Library server.</p>';
+ if(C.busy)h+='<p class="xzs-note" role="status">Searching…</p>';
+ else if(C.err)h+=`<p class="xzs-note" role="alert">${esc(C.err)}</p>`;
+ else if(C.hint)h+=`<p class="xzs-note">${esc(C.hint)}</p>`;
+ else if(C.items.length&&C.prov)h+=`<p class="xzs-note">Results from <span class="xzs-src">${PLAB[C.prov]}</span></p>`;
+ if(C.link)h+=`<div class="xzs-r"><div class="ar"></div><div class="tx"><b>Download from link</b><small>${esc(C.link)}</small></div>${btnFor({url:C.link,title:C.link})}</div>`;
+ h+=C.items.map(rowHtml).join('');
+ if(top&&top.kind==='album'&&C.items.length>1&&!C.busy)h=h.replace('<div class="xzs-r"',`<button class="xzs-btn xzs-more" data-xzs="getall-list">Get all ${C.items.length} tracks</button><div class="xzs-r"`);
+ b.innerHTML=h}
+function paintJobs(){const e=document.getElementById('xzs-ov');if(e&&!e.hidden)paint()}
+async function runSearch(){
+ const q=C.q.trim();C.stack=[];C.link='';C.err='';C.hint='';
+ if(!q){C.items=[];paint();return}
+ if(/^https?:\/\/\S+$/i.test(q)){C.items=[];C.link=q;C.hint='';paint();return}
+ await load(async sig=>{
+  let items=[],prov='itunes',failed=false;
+  try{items=await ITUNES.search(q,C.tab,sig)}catch(e){if(sig.aborted)throw e;failed=true}
+  if(!items.length){prov='mb';try{items=await MB.search(q,C.tab,sig)}catch(e){if(sig.aborted)throw e;if(failed)throw new Error('Neither Apple nor MusicBrainz could be reached. Check your connection.')}}
+  C.prov=prov;return items})}
+async function load(fn,pushed){
+ if(C.ctl)try{C.ctl.abort()}catch(e){}
+ const ctl=new AbortController();C.ctl=ctl;C.busy=true;C.err='';C.items=[];paint();
+ try{const items=await fn(ctl.signal);if(C.ctl!==ctl)return;C.items=items;if(!items.length)C.hint='No matches found.'}
+ catch(e){if(C.ctl!==ctl||ctl.signal.aborted)return;C.err=e.message||'Search failed'}
+ finally{if(C.ctl===ctl){C.busy=false;C.ctl=null;paint()}}}
+async function openItem(i){
+ const m=C.items[i];if(!m)return;const prov=PROV[m.prov];if(!prov)return;
+ C.stack.push({title:m.title,kind:m.kind,prev:C.items,prevProv:C.prov,prevHint:C.hint,m});C.prov=m.prov;
+ await load(sig=>m.kind==='album'?prov.albumTracks(m,sig):prov.artistAlbums(m,sig))}
+function back(){const s=C.stack.pop();if(!s)return;if(C.ctl)try{C.ctl.abort()}catch(e){}C.busy=false;C.items=s.prev;C.prov=s.prevProv;C.hint=s.prevHint;C.err='';paint()}
+function openCatalog(q){const e=ov();e.hidden=false;const inp=e.querySelector('#xzs-q');if(typeof q==='string'&&q){C.q=q;inp.value=q;runSearch()}else paint();setTimeout(()=>{try{inp.focus()}catch(x){}},50)}
+function closeCatalog(){const e=document.getElementById('xzs-ov');if(e)e.hidden=true;if(C.ctl)try{C.ctl.abort()}catch(x){}}
+document.addEventListener('click',ev=>{
+ const el=ev.target.closest&&ev.target.closest('[data-xzs]');if(!el)return;
+ const row=el.closest('.xzs-r'),i=row?+row.dataset.i:-1,a=el.dataset.xzs;
+ if(a==='close')closeCatalog();
+ else if(a==='go'){C.q=document.getElementById('xzs-q').value;runSearch()}
+ else if(a==='tab'){C.tab=el.dataset.k;C.q=document.getElementById('xzs-q').value;runSearch()}
+ else if(a==='back')back();
+ else if(a==='open')openItem(i);
+ else if(a==='get'){if(i<0){sendGet({url:C.link,title:C.link});return}sendGet(C.items[i])}
+ else if(a==='getall'){const m=C.items[i];if(!m)return;const prov=PROV[m.prov];toast('Fetching track list…');prov.albumTracks(m).then(tr=>{tr.forEach(sendGet);toast(tr.length+' tracks queued')}).catch(()=>toast('Could not load that album'))}
+ else if(a==='getall-list'){C.items.filter(m=>m.kind==='song').forEach(sendGet);toast('Queued '+C.items.length+' tracks')}
+});
+document.addEventListener('keydown',ev=>{if(ev.target&&ev.target.id==='xzs-q'&&ev.key==='Enter'){C.q=ev.target.value;runSearch()}if(ev.key==='Escape'){const e=document.getElementById('xzs-ov');if(e&&!e.hidden)closeCatalog()}});
+
+/* ---------- 5. entry points ---------- */
+ACT.xzsCatalog=el=>openCatalog(el&&el.dataset&&el.dataset.q||'');
+ACT.xzsSave=async()=>{const u=document.getElementById('xzs-url'),t=document.getElementById('xzs-tok'),st=document.getElementById('xzs-st');
+ const url=cleanUrl(u&&u.value);if(u&&u.value.trim()&&!url){toast("That doesn't look like a web address");return}
+ X.url=url;X.token=String(t&&t.value||'').trim();lsw(K_URL,X.url);lsw(K_TOK,X.token);applyServer();
+ if(st)st.textContent='Checking…';const ok=await ping();
+ if(st)st.textContent=!X.url?'Not set up':ok?('Connected · '+((X.info&&X.info.tracks)||0)+' songs'+(X.info&&!X.info.downloaderFound?' · downloader not found on the server':'')):('Could not connect: '+(X.err||'unknown reason'));
+ toast(!X.url?'Library server removed':ok?'Connected to your library server':'Saved, but the server did not answer')};
+ACT.xzsSync=()=>syncLibrary(false);
+ACT.xzsDedupe=async()=>{
+ if(!X.url){toast('Set your library server first');return}
+ try{const r=await api('/api/dedupe');const j=await r.json(),n=(j.groups||[]).reduce((s,g)=>s+g.remove.length,0);
+  if(!n){toast('No duplicates found');return}
+  if(!(await ask({title:'Remove '+n+' duplicate'+(n===1?'':'s')+'?',msg:'The best copy of each song is kept. The others are moved to a .trash folder inside your Music folder, not deleted.',ok:'Move to trash'})))return;
+  const r2=await api('/api/dedupe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({apply:true})}),j2=await r2.json();
+  toast((j2.removed||0)+' duplicate'+(j2.removed===1?'':'s')+' moved to trash');
+  /* forget the server songs that are gone, then re-sync */
+  const rr=await api('/api/library?rescan=1'),jj=await rr.json(),live=new Set((jj.tracks||[]).map(t=>trackIdFor('server',t.id)));
+  for(const t of [...T.values()])if(t.src==='server'&&!live.has(t.id)){T.delete(t.id);try{await del('meta',t.id)}catch(e){}}
+  try{R(true)}catch(e){}
+ }catch(e){toast('Could not reach the library server')}};
+/* "Find in catalogs" button under Online results */
+{const prev=olPaint;olPaint=function(kind){const r=prev.apply(this,arguments);try{if(kind==='loading')return r;const el=$('#ol');if(!el||!OL.q||el.querySelector('.xzs-find'))return r;
+  el.insertAdjacentHTML('beforeend',`<button class="pill xzs-find" data-act="xzsCatalog" data-q="${esc(OL.q)}" style="margin:12px 0 4px">Find “${esc(OL.q)}” in the catalog and add it to my library ›</button>`)}catch(e){}return r}}
+/* Settings: a "Library server" block in Sources and keys */
+{const prev=vSet;vSet=function(){let h=prev.apply(this,arguments);try{
+  const st=!X.url?'Not set up':X.ok?('Connected · '+((X.info&&X.info.tracks)||0)+' songs'):(X.err?'Not connected: '+X.err:'Not connected');
+  const block=`<div class="s3-row wide"><div class="s3-t"><b>Library server</b><small>Your own provider for full songs. Address looks like https://your-name-8000.app.github.dev</small></div><div class="s3-c"><div class="s3-field"><input id="xzs-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://your-name-8000.app.github.dev" aria-label="Library server address" value="${esc(X.url)}"></div><div class="s3-field" style="margin-top:8px"><input id="xzs-tok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Access token (only if you set one)" aria-label="Library server access token" value="${esc(X.token)}"><button class="pill" data-act="xzsSave">Save</button></div><small class="s3-st ${X.ok?'ok':''}" id="xzs-st" role="status" style="display:block;margin-top:6px">${esc(st)}</small></div></div>`+
+   `<div class="s3-row s3-link" role="button" tabindex="0" data-act="xzsCatalog" data-q=""><div class="s3-t"><b>Find and add music</b><small>Search Apple, with MusicBrainz as backup, then send it to your server</small></div><div class="s3-c">›</div></div>`+
+   `<div class="s3-row s3-link" role="button" tabindex="0" data-act="xzsSync"><div class="s3-t"><b>Add server songs to this library</b><small>Pulls everything in your Music folder into Songs</small></div><div class="s3-c">›</div></div>`+
+   `<div class="s3-row s3-link" role="button" tabindex="0" data-act="xzsDedupe"><div class="s3-t"><b>Remove duplicates on the server</b><small>Keeps the best copy, moves the rest to .trash</small></div><div class="s3-c">›</div></div>`;
+  const at=h.indexOf('Jamendo Client ID');const cut=at>0?h.lastIndexOf('<div class="s3-row',at):-1;
+  if(cut>0)h=h.slice(0,cut)+block+h.slice(cut);else h=h.replace('<div class="s3-body">','<div class="s3-body"><section class="s3-grp"><div class="s3-list">'+block+'</div></section>')}catch(e){console.warn('xzs settings',e)}return h}}
+/* v174 keep-alive: while the app is on screen (or music is playing) ping the server once a minute so a hosted server stays awake; when nobody is using the app the pings stop and the host can sleep. */
+const playingNow=()=>{try{if(typeof A!=='undefined'&&A&&!A.paused&&!A.ended)return true}catch(e){}return [...document.querySelectorAll('audio')].some(a=>!a.paused&&!a.ended)};
+let kaT=0;
+async function keepAlive(){if(!X.url||!X.ok)return;if(document.hidden&&!playingNow())return;try{await fetch(X.url+'/api/health?_='+Date.now(),{cache:'no-store'})}catch(e){}}
+function kaStart(){if(kaT)return;kaT=setInterval(keepAlive,60000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&X.url){ping().then(ok=>{if(ok)keepAlive()})}});
+kaStart();
+window.XZS={cfg:X,openCatalog,syncLibrary,ping};
+}catch(e){console.error('X.ZON library server block failed',e)}})();
+</script>
 </body></html>
 
 <!-- X.ZON v78 artwork-first home and playlist search -->
