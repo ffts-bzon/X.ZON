@@ -5074,8 +5074,8 @@ html.lite:not(#a):not(#b):not(#c):not(#d):not(#e):not(#f):not(#g):not(#h):not(#i
 <script id="xzs-server">
 (()=>{try{
 /* ---------- settings + connection ---------- */
-const K_URL='xz.server.url',K_TOK='xz.server.token';
-const X={url:'',token:'',ok:false,info:null};
+const K_URL='xz.server.url',K_TOK='xz.server.token',K_GH='xz.gh.token',K_CS='xz.gh.codespace';
+const X={url:'',token:'',gh:'',cs:'',ok:false,info:null};
 const lsr=k=>{try{return localStorage.getItem(k)||''}catch(e){return''}},lsw=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}};
 const cleanUrl=u=>{u=String(u||'').trim();if(!u)return'';if(!/^https?:\/\//i.test(u))u='http://'+u;try{const p=new URL(u);return p.origin+p.pathname.replace(/\/+$/,'')}catch(e){return''}};
 const tq=sep=>X.token?sep+'token='+encodeURIComponent(X.token):'';
@@ -5083,9 +5083,32 @@ const tq=sep=>X.token?sep+'token='+encodeURIComponent(X.token):'';
 const api=(p,o)=>{const get=!(o&&o.method&&o.method!=='GET'),q=[];if(X.token)q.push('token='+encodeURIComponent(X.token));if(get)q.push('_='+Date.now());return fetch(X.url+p+(q.length?(p.includes('?')?'&':'?')+q.join('&'):''),o||{})};
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-X.url=cleanUrl(lsr(K_URL));X.token=lsr(K_TOK);
+X.url=cleanUrl(lsr(K_URL));X.token=lsr(K_TOK);X.gh=lsr(K_GH);X.cs=lsr(K_CS);
 function applyServer(){try{if(/^http:/i.test(X.url))REMOTE_CFG.allowHttp=true}catch(e){}}
-async function ping(){X.err='';if(!X.url){X.ok=false;X.info=null;return false}
+/* v175 auto-wake: if the server does not answer and a Codespace name + GitHub token are saved, start the Codespace through GitHub's API and wait for the server. Without them nothing changes. */
+let wakeP=null;
+function wake(){return wakeP||(wakeP=(async()=>{
+ const B='https://api.github.com/user/codespaces/'+encodeURIComponent(X.cs),H={Authorization:'Bearer '+X.gh,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
+ const state=async()=>{let r;try{r=await fetch(B,{headers:H})}catch(e){X.err='could not reach GitHub';return null}
+  if(r.status===401||r.status===403){X.err='GitHub rejected the token (needs the "codespace" scope)';return null}
+  if(r.status===404){X.err='GitHub does not know a codespace called '+X.cs;return null}
+  if(!r.ok){X.err='GitHub answered '+r.status;return null}
+  return(await r.json()).state||''};
+ try{let started=false;
+  for(let i=0;i<55;i++){
+   const st=await state();if(st===null)return false;
+   if(st==='Available'){
+    if(i===0){X.err='the Codespace is running but the server is not reachable: set port 8000 to Public, or check that server.py is running';return false}
+    if(await ping0())return true}
+   else if(st==='Shutdown'||st==='Archived'){
+    if(!started||i%12===11){started=true;toast('Waking your server… about a minute');
+     try{await fetch(B+'/start',{method:'POST',headers:H})}catch(e){}}}
+   X.err='waking the Codespace ('+(st||'unknown')+')…';
+   await sleep(3500)}
+  X.err='the Codespace did not become reachable in time';return false}
+ finally{wakeP=null}})())}
+async function ping(){const ok=await ping0();if(ok||!X.url||!X.gh||!X.cs)return ok;return(await wake())?true:false}
+async function ping0(){X.err='';if(!X.url){X.ok=false;X.info=null;return false}
  try{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);let r;
   try{r=await fetch(X.url+'/api/health?_='+Date.now(),{signal:c.signal})}finally{clearTimeout(t)}
   if(!r.ok){X.err='the address answered with error '+r.status;X.ok=false;X.info=null;return false}
@@ -5265,7 +5288,7 @@ document.addEventListener('keydown',ev=>{if(ev.target&&ev.target.id==='xzs-q'&&e
 ACT.xzsCatalog=el=>openCatalog(el&&el.dataset&&el.dataset.q||'');
 ACT.xzsSave=async()=>{const u=document.getElementById('xzs-url'),t=document.getElementById('xzs-tok'),st=document.getElementById('xzs-st');
  const url=cleanUrl(u&&u.value);if(u&&u.value.trim()&&!url){toast("That doesn't look like a web address");return}
- X.url=url;X.token=String(t&&t.value||'').trim();lsw(K_URL,X.url);lsw(K_TOK,X.token);applyServer();
+ X.url=url;X.token=String(t&&t.value||'').trim();lsw(K_URL,X.url);lsw(K_TOK,X.token);{const c=document.getElementById('xzs-cs'),g=document.getElementById('xzs-gh');X.cs=String(c&&c.value||'').trim();X.gh=String(g&&g.value||'').trim();lsw(K_CS,X.cs);lsw(K_GH,X.gh)}applyServer();
  if(st)st.textContent='Checking…';const ok=await ping();
  if(st)st.textContent=!X.url?'Not set up':ok?('Connected · '+((X.info&&X.info.tracks)||0)+' songs'+(X.info&&!X.info.downloaderFound?' · downloader not found on the server':'')):('Could not connect: '+(X.err||'unknown reason'));
  toast(!X.url?'Library server removed':ok?'Connected to your library server':'Saved, but the server did not answer')};
@@ -5288,7 +5311,7 @@ ACT.xzsDedupe=async()=>{
 /* Settings: a "Library server" block in Sources and keys */
 {const prev=vSet;vSet=function(){let h=prev.apply(this,arguments);try{
   const st=!X.url?'Not set up':X.ok?('Connected · '+((X.info&&X.info.tracks)||0)+' songs'):(X.err?'Not connected: '+X.err:'Not connected');
-  const block=`<div class="s3-row wide"><div class="s3-t"><b>Library server</b><small>Your own provider for full songs. Address looks like https://your-name-8000.app.github.dev</small></div><div class="s3-c"><div class="s3-field"><input id="xzs-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://your-name-8000.app.github.dev" aria-label="Library server address" value="${esc(X.url)}"></div><div class="s3-field" style="margin-top:8px"><input id="xzs-tok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Access token (only if you set one)" aria-label="Library server access token" value="${esc(X.token)}"><button class="pill" data-act="xzsSave">Save</button></div><small class="s3-st ${X.ok?'ok':''}" id="xzs-st" role="status" style="display:block;margin-top:6px">${esc(st)}</small></div></div>`+
+  const block=`<div class="s3-row wide"><div class="s3-t"><b>Library server</b><small>Your own provider for full songs. Address looks like https://your-name-8000.app.github.dev</small></div><div class="s3-c"><div class="s3-field"><input id="xzs-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://your-name-8000.app.github.dev" aria-label="Library server address" value="${esc(X.url)}"></div><div class="s3-field" style="margin-top:8px"><input id="xzs-tok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Access token (only if you set one)" aria-label="Library server access token" value="${esc(X.token)}"><button class="pill" data-act="xzsSave">Save</button></div><div class="s3-field" style="margin-top:8px"><input id="xzs-cs" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Codespace name (optional, for auto-start)" aria-label="Codespace name" value="${esc(X.cs)}"></div><div class="s3-field" style="margin-top:8px"><input id="xzs-gh" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="GitHub token (optional, for auto-start)" aria-label="GitHub token for auto-start" value="${esc(X.gh)}"></div><small class="s3-st ${X.ok?'ok':''}" id="xzs-st" role="status" style="display:block;margin-top:6px">${esc(st)}</small></div></div>`+
    `<div class="s3-row s3-link" role="button" tabindex="0" data-act="xzsCatalog" data-q=""><div class="s3-t"><b>Find and add music</b><small>Search Apple, with MusicBrainz as backup, then send it to your server</small></div><div class="s3-c">›</div></div>`+
    `<div class="s3-row s3-link" role="button" tabindex="0" data-act="xzsSync"><div class="s3-t"><b>Add server songs to this library</b><small>Pulls everything in your Music folder into Songs</small></div><div class="s3-c">›</div></div>`+
    `<div class="s3-row s3-link" role="button" tabindex="0" data-act="xzsDedupe"><div class="s3-t"><b>Remove duplicates on the server</b><small>Keeps the best copy, moves the rest to .trash</small></div><div class="s3-c">›</div></div>`;
