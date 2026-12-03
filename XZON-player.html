@@ -4700,7 +4700,7 @@ vSet=function(){try{
  [row('Privacy','No account, no tracking. Songs and stats stay in this browser.','')+
   row('Keyboard shortcuts','Space, arrows, N, P, M','<button type="button" class="pill" data-xsk>View</button>')+
   row('Backups','Hold details, not audio. Add the same songs again after restoring.','')+
-  row('Version','','<small class="mu">X.ZON v173</small>')]
+  row('Version','','<small class="mu">X.ZON v174</small>')]
  ];
  const sec=G.map((b,i)=>`<section class="s3-grp ${i===cur?'cur':''} ${open.has(i)?'':'s3-col'}" id="s3-${i}" data-i="${i}"><button type="button" class="s3-h" data-s3t="${i}" aria-expanded="${open.has(i)}"><span>${NAMES[i]}</span>${ic('chev',18)}</button><div class="s3-list">${b.join('')}</div></section>`).join('');
  const nav=NAMES.map((n,i)=>`<button type="button" data-s3n="${i}" class="${i===cur?'on':''}">${n}</button>`).join('');
@@ -5048,7 +5048,7 @@ html.lite:not(#a):not(#b):not(#c):not(#d):not(#e):not(#f):not(#g):not(#h):not(#i
 html.lite:not(#a):not(#b):not(#c):not(#d):not(#e):not(#f):not(#g):not(#h):not(#i):not(#g) body.morphing :is(#mini,#pl,#fullCover,#sharedCover){will-change:transform,opacity!important}
 </style>
 
-<!-- X.ZON v173: library server + catalog search (iTunes first, MusicBrainz fallback) + "Get" to server -->
+<!-- X.ZON v174: library server (v2 provider API, keep-alive) + catalog search (iTunes first, MusicBrainz fallback) + "Get" to server -->
 <style id="xzs-css">
 #xzs-ov{position:fixed;inset:0;z-index:99990;background:var(--bg);color:var(--tx);display:flex;flex-direction:column;padding:calc(10px + var(--st)) 0 calc(10px + var(--sa))}
 #xzs-ov[hidden]{display:none}
@@ -5288,12 +5288,19 @@ ACT.xzsDedupe=async()=>{
 /* Settings: a "Library server" block in Sources and keys */
 {const prev=vSet;vSet=function(){let h=prev.apply(this,arguments);try{
   const st=!X.url?'Not set up':X.ok?('Connected · '+((X.info&&X.info.tracks)||0)+' songs'):(X.err?'Not connected: '+X.err:'Not connected');
-  const block=`<div class="s3-row wide"><div class="s3-t"><b>Library server</b><small>Your own Python server for full songs. Address looks like http://192.168.1.20:8787</small></div><div class="s3-c"><div class="s3-field"><input id="xzs-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="http://your-computer:8787" aria-label="Library server address" value="${esc(X.url)}"></div><div class="s3-field" style="margin-top:8px"><input id="xzs-tok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Access token (only if you set one)" aria-label="Library server access token" value="${esc(X.token)}"><button class="pill" data-act="xzsSave">Save</button></div><small class="s3-st ${X.ok?'ok':''}" id="xzs-st" role="status" style="display:block;margin-top:6px">${esc(st)}</small></div></div>`+
+  const block=`<div class="s3-row wide"><div class="s3-t"><b>Library server</b><small>Your own provider for full songs. Address looks like https://your-name-8000.app.github.dev</small></div><div class="s3-c"><div class="s3-field"><input id="xzs-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://your-name-8000.app.github.dev" aria-label="Library server address" value="${esc(X.url)}"></div><div class="s3-field" style="margin-top:8px"><input id="xzs-tok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Access token (only if you set one)" aria-label="Library server access token" value="${esc(X.token)}"><button class="pill" data-act="xzsSave">Save</button></div><small class="s3-st ${X.ok?'ok':''}" id="xzs-st" role="status" style="display:block;margin-top:6px">${esc(st)}</small></div></div>`+
    `<div class="s3-row s3-link" role="button" tabindex="0" data-act="xzsCatalog" data-q=""><div class="s3-t"><b>Find and add music</b><small>Search Apple, with MusicBrainz as backup, then send it to your server</small></div><div class="s3-c">›</div></div>`+
    `<div class="s3-row s3-link" role="button" tabindex="0" data-act="xzsSync"><div class="s3-t"><b>Add server songs to this library</b><small>Pulls everything in your Music folder into Songs</small></div><div class="s3-c">›</div></div>`+
    `<div class="s3-row s3-link" role="button" tabindex="0" data-act="xzsDedupe"><div class="s3-t"><b>Remove duplicates on the server</b><small>Keeps the best copy, moves the rest to .trash</small></div><div class="s3-c">›</div></div>`;
   const at=h.indexOf('Jamendo Client ID');const cut=at>0?h.lastIndexOf('<div class="s3-row',at):-1;
   if(cut>0)h=h.slice(0,cut)+block+h.slice(cut);else h=h.replace('<div class="s3-body">','<div class="s3-body"><section class="s3-grp"><div class="s3-list">'+block+'</div></section>')}catch(e){console.warn('xzs settings',e)}return h}}
+/* v174 keep-alive: while the app is on screen (or music is playing) ping the server once a minute so a hosted server stays awake; when nobody is using the app the pings stop and the host can sleep. */
+const playingNow=()=>{try{if(typeof A!=='undefined'&&A&&!A.paused&&!A.ended)return true}catch(e){}return [...document.querySelectorAll('audio')].some(a=>!a.paused&&!a.ended)};
+let kaT=0;
+async function keepAlive(){if(!X.url||!X.ok)return;if(document.hidden&&!playingNow())return;try{await fetch(X.url+'/api/health?_='+Date.now(),{cache:'no-store'})}catch(e){}}
+function kaStart(){if(kaT)return;kaT=setInterval(keepAlive,60000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&X.url){ping().then(ok=>{if(ok)keepAlive()})}});
+kaStart();
 window.XZS={cfg:X,openCatalog,syncLibrary,ping};
 }catch(e){console.error('X.ZON library server block failed',e)}})();
 </script>
