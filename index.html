@@ -154,6 +154,7 @@ let HAVE_FILE=null;   /* Set of local ids that have stored audio; null until rea
 /* Why a track cannot play right now, or '' when it can. */
 function trackNA(t){
  if(!t)return'missing';
+ if(t.yt)return typeof navigator!=='undefined'&&navigator.onLine===false?'offline':'';   /* YouTube songs stream, there is no audio file */
  if(!isPlayable(t))return'reference';
  const s=srcOf(t);
  if(s===SRC.LOCAL)return HAVE_FILE&&!HAVE_FILE.has(t.id)?'nofile':'';
@@ -1640,7 +1641,7 @@ return`<h1>Statistics</h1><div class="chips">${[['today','Today'],['week','This 
 <h2>Most skipped</h2><div class="card">${sk.map(t=>`<div class="bar" style="justify-content:space-between"><span>${H(t.title)}</span><small>${t.skips}×</small></div>`).join('')||'<p class="mu" style="margin:6px 0">No skips recorded.</p>'}</div>
 <h2>Recently discovered</h2><div class="card">${disc.map(t=>`<div class="bar" style="justify-content:space-between"><span>${H(t.title)}</span><small>${new Date(t.added).toLocaleDateString()}</small></div>`).join('')||'<p class="mu" style="margin:6px 0">Nothing yet.</p>'}</div>`}
 /* ---------- views ---------- */
-const row=(t,k,i,x='')=>{const meta=[t.artist,t.album].filter(v=>v&&v!=='Unknown artist'&&v!=='Unknown album'&&v!=='Unknown').join(' · '),sub=[t.na?(NA_LABEL[t.na]||'Unavailable'):'',meta,fT(t.dur),!t.na&&dlIsDl(t)&&dlHasFile(t)?'↓ Downloaded':''].filter(Boolean).join(' · ');return`<div class="row${t.na?' na':''}${cur()&&cur().id==t.id?' on':''}${selMode&&sel.has(t.id)?' picked':''}" data-id="${H(t.id)}" data-l="${k}" data-i="${i}"><div class="art" style="${tint(t)}">${lt(t)}</div><div class="rm" data-act="play" role="button" tabindex="0" aria-label="Play ${H(t.title)}"><b>${H(t.title)}</b><small>${t.fav?'♥ ':''}${H(sub)}</small></div><span class="nb"><i></i><i></i><i></i></span>${x||(selMode?`<input type="checkbox" data-act="sel" ${sel.has(t.id)?'checked':''}>`:`<button class="ib" data-act="more" aria-label="More">${ic('dots')}</button>`)}</div>`};
+const row=(t,k,i,x='')=>{const meta=[t.artist,t.album].filter(v=>v&&v!=='Unknown artist'&&v!=='Unknown album'&&v!=='Unknown').join(' · '),sub=[t.na?(NA_LABEL[t.na]||'Unavailable'):'',meta,t.yt&&!t.dur?'':fT(t.dur),!t.na&&dlIsDl(t)&&dlHasFile(t)?'↓ Downloaded':''].filter(Boolean).join(' · ');return`<div class="row${t.na?' na':''}${cur()&&cur().id==t.id?' on':''}${selMode&&sel.has(t.id)?' picked':''}" data-id="${H(t.id)}" data-l="${k}" data-i="${i}"><div class="art" style="${tint(t)}">${lt(t)}</div><div class="rm" data-act="play" role="button" tabindex="0" aria-label="Play ${H(t.title)}"><b>${H(t.title)}</b><small>${t.fav?'♥ ':''}${H(sub)}</small></div><span class="nb"><i></i><i></i><i></i></span>${x||(selMode?`<input type="checkbox" data-act="sel" ${sel.has(t.id)?'checked':''}>`:`<button class="ib" data-act="more" aria-label="More">${ic('dots')}</button>`)}</div>`};
 const LZ={};let lzN=0;const lst=(a,k,x)=>{LS[k]=a;const N=80,mk=(s,e)=>a.slice(s,e).map((t,i)=>row(t,k,s+i,x?x(t,s+i,a.length):'')).join('');if(a.length<=N+20)return mk(0,a.length);const id='lz'+(lzN++);LZ[id]={mk,n:N,len:a.length,k};return mk(0,N)+`<div class="xz-more" data-lz="${id}" style="height:1px"></div>`};
 (()=>{let q=0,rt=0;const W=80;
 /* v164: windowed long lists. Chunks of 80 rows far from the screen are swapped for a same-height spacer and rebuilt from data when they come back (about 3 screens of rows stay in the DOM). */
@@ -1659,7 +1660,7 @@ const win=()=>{const H=innerHeight,by=new Map();for(const id in LZ){const z=LZ[i
    const cols=Math.max(1,getComputedStyle(box).gridTemplateColumns.split(' ').length),h=Math.round(Math.ceil(rows.length/cols)*z.pitch);
    const ph=document.createElement('div');ph.className='xz-ph';ph.setAttribute('aria-hidden','true');ph.dataset.s=s0;ph.dataset.e=e0;ph.style.height=h+'px';f.before(ph);rows.forEach(x=>x.remove())}}};
 const chk=()=>{q=0;document.querySelectorAll('.xz-more').forEach(el=>{const z=LZ[el.dataset.lz];if(!z||!el.isConnected){return}z.box=el.parentElement;let g=0;while(el.getBoundingClientRect().top<innerHeight+1500&&z.n<z.len&&g++<8){el.insertAdjacentHTML('beforebegin',z.mk(z.n,z.n+W));z.n+=W}if(z.n>=z.len)el.remove()});win()};
-const sch=()=>{if(!q)q=requestAnimationFrame(chk)};addEventListener('scroll',sch,{passive:true,capture:true});
+const sch=e=>{if(e&&e.target&&e.target.nodeType===1&&e.target.closest&&e.target.closest('#pl'))return;if(!q)q=requestAnimationFrame(chk)};addEventListener('scroll',sch,{passive:true,capture:true});
 addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{for(const id in LZ){const z=LZ[id];if(z.box&&z.box.isConnected)for(const ph of [...z.box.querySelectorAll(':scope>.xz-ph')])restore(ph,z,false)}sch()},250)},{passive:true});
 {const mm=document.getElementById('main')||document.body;new MutationObserver(()=>{if(mm.querySelector('.xz-more'))sch()}).observe(mm,{childList:true,subtree:true})}})();
 const all_=()=>[...T.values()].filter(t=>!(t.ext&&t.ext.temp));   /* v72: session-only online tracks (queued search results that have not played yet) are not library songs */
@@ -1691,7 +1692,7 @@ function vHome(){
 }
 function libData(){let a=all_();if(lib.f)a=a.filter(t=>t[lib.f.k]==lib.f.v);if(lib.q){const q=lib.q.toLowerCase();a=a.filter(t=>matchQuery(t,q))}const s=ST.sort;return a.sort((x,y)=>s=='added'?y.added-x.added:s=='plays'?y.plays-x.plays:s=='dur'?y.dur-x.dur:String(x[s]).localeCompare(String(y[s])))}
 function plList(){const ib=k=>`<div class="art" style="background:var(--ln);color:var(--ac);text-shadow:none">${k}</div>`,q=String(lib.q||'').trim().toLowerCase(),smart=Object.keys(AUTO).filter(k=>!q||AUTO[k][0].toLowerCase().includes(q)),custom=PL.map((p,i)=>({p,i})).filter(x=>!q||x.p.name.toLowerCase().includes(q));
-return`<div class="row" role="button" tabindex="0" data-act="newpl">${ib(ic('plus'))}<div class="rm"><b>New playlist</b><small>Create your own collection</small></div></div>`+(smart.length?'<h3 class="sec">Smart playlists</h3>':'')+smart.map(k=>`<div class="row" role="button" tabindex="0" data-act="openpl" data-k="${k}">${ib({rp:'↺',ra:'✦',mp:'▲',fv:'♥'}[k])}<div class="rm"><b>${AUTO[k][0]}</b><small>${AUTO[k][1]().length} songs</small></div>${ic('chev',18)}</div>`).join('')+(custom.length?'<h3 class="sec">Your playlists</h3>':'')+custom.map(({p,i})=>`<div class="row" role="button" tabindex="0" data-act="openpl" data-k="${i}">${plMosaic(p.ids,tint({id:'',album:p.name,artist:'',title:''}),H((p.name[0]||'♪').toUpperCase()))}<div class="rm"><b>${H(p.name)}</b><small>${p.ids.length} songs</small></div>${ic('chev',18)}</div>`).join('')+((q&&!smart.length&&!custom.length)?'<p class="mu">No playlists match your search.</p>':'')}
+return`<div class="row" role="button" tabindex="0" data-act="newpl">${ib(ic('plus'))}<div class="rm"><b>New playlist</b><small>Create your own collection</small></div></div><div class="row" role="button" tabindex="0" data-act="plimport">${ib(ic('plus'))}<div class="rm"><b>Import playlists</b><small>YouTube, Spotify or Apple Music link</small></div></div><div class="row" role="button" tabindex="0" data-act="pllist">${ib(ic('plus'))}<div class="rm"><b>Import a song list</b><small>CSV or text file from any music app</small></div></div><div class="row" role="button" tabindex="0" data-act="smartmix">${ib(ic('plus'))}<div class="rm"><b>Smart mix</b><small>Build a playlist around an artist or song</small></div></div>`+(smart.length?'<h3 class="sec">Smart playlists</h3>':'')+smart.map(k=>`<div class="row" role="button" tabindex="0" data-act="openpl" data-k="${k}">${ib({rp:'↺',ra:'✦',mp:'▲',fv:'♥'}[k])}<div class="rm"><b>${AUTO[k][0]}</b><small>${AUTO[k][1]().length} songs</small></div>${ic('chev',18)}</div>`).join('')+(custom.length?'<h3 class="sec">Your playlists</h3>':'')+custom.map(({p,i})=>`<div class="row" role="button" tabindex="0" data-act="openpl" data-k="${i}">${p.art?`<div class="art playlist-art"><img src="${H(p.art)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit"></div>`:plMosaic(p.ids,tint({id:'',album:p.name,artist:'',title:''}),H((p.name[0]||'♪').toUpperCase()))}<div class="rm"><b>${H(p.name)}</b><small>${p.ids.length} songs</small></div>${ic('chev',18)}</div>`).join('')+((q&&!smart.length&&!custom.length)?'<p class="mu">No playlists match your search.</p>':'')}
 function plMosaic(ids,st,letter){try{const seen=new Set(),us=[];for(const id of ids||[]){const u=artUrl(id);if(!u||seen.has(u))continue;seen.add(u);us.push(u);if(us.length>=4)break}
 if(us.length<2)return`<div class="art playlist-art" style="${st}">${letter}</div>`;
 const q=[];for(let i=0;i<4;i++)q.push(us[i%us.length]);
@@ -4272,7 +4273,7 @@ function suggest(v){const q=N(v),out=[];const add=s=>{s=String(s||'').trim();if(
  return{head:'Suggestions',items:out.slice(0,6)}}
 let shownAt=0;
 function removeRecent(s){try{localStorage.setItem(RK,JSON.stringify(getR().filter(x=>x!==s)))}catch(e){}}
-function show(inp){const {head,items}=suggest(inp.value);if(!items.length){hide();return}
+function show(inp){const {head,items}=suggest(inp.value);if(!items.length){hide();return}{const rr=inp.getBoundingClientRect();if(rr.width<120||rr.height<10||document.querySelector('.hd-searching')){hide();return}}
  const recents=!N(inp.value);
  hide();box=document.createElement('div');box.id='xz-sug';box.setAttribute('role','listbox');shownAt=Date.now();
  const r=inp.getBoundingClientRect(),vv=window.visualViewport,vh=vv?vv.height:innerHeight,room=Math.max(120,Math.min(260,vh-r.bottom-16));
@@ -4325,7 +4326,7 @@ const mixCard=(key,name,list,sub)=>{const seen=new Set(),tl=[];for(const t of li
  return'<div><button class="xzs-c" data-xzmix="'+esc(key)+'"><div class="xzs-cv">'+tl.slice(0,4).map(tile).join('')+'</div><b>'+esc(name)+'</b><small>'+esc(sub)+'</small></button><button class="xzs-save" data-xzsave="'+esc(key)+'" data-name="'+esc(name)+'">Save playlist</button></div>'};
 function build(){const all=[...T.values()].filter(t=>t&&t.title);if(all.length<3)return'';
  const now=Date.now(),day=Math.floor(now/864e5),hr=new Date().getHours(),M=window.__xzMixes={};
- const sc=t=>(t.plays||0)+(t.fav?6:0)+((window.XZFavArtists&&XZFavArtists.has(t.artist))?5:0)-(t.skips||0)*1.5+(t.last?Math.max(0,3-(now-t.last)/864e5/7):0);
+ const sc=xzScorer(all);
  let h='';const shelf=(title,key,list,sub)=>{if(list.length<2)return;M[key]=list.map(t=>t.id);h+='<h2>'+title+'</h2><div class="xzs-row">'+list.map((t,i)=>card(key,i,t,sub&&sub(t))).join('')+'</div>'};
  const cont=all.filter(t=>t.last).sort((a,b)=>b.last-a.last).slice(0,12);shelf('Continue listening','cont',cont);
  {const fa=window.XZFavArtists?all.filter(t=>XZFavArtists.has(t.artist)).sort((a,b)=>sc(b)-sc(a)).slice(0,12):[];shelf('From artists you follow','fa',fa)}
@@ -4344,7 +4345,7 @@ function build(){const all=[...T.values()].filter(t=>t&&t.title);if(all.length<3
  [['mc','Chill mix',MOOD.chill],['mw','Workout mix',MOOD.workout],['mf','Focus mix',MOOD.focus]].forEach(m=>{const l=all.filter(t=>m[2].test(N(t.genre)));if(l.length>=3)mixes.push([m[0],m[1],shuf(l,day+m[0].length).slice(0,30)])});
  const yr=t=>+(t.year||(t.ext&&t.ext.year)||0),dec=new Map();for(const t of all){const y=yr(t);if(y>1900&&y<2100){const d=Math.floor(y/10)*10;(dec.get(d)||dec.set(d,[]).get(d)).push(t)}}
  [...dec.entries()].filter(e=>e[1].length>=3).sort((a,b)=>b[1].length-a[1].length).slice(0,2).forEach(e=>mixes.push(['era'+e[0],'The '+e[0]+'s',shuf(e[1],day+e[0]).slice(0,30)]));
- const mh=mixes.filter(m=>m[2].length>=3).map(m=>{M[m[0]]=m[2].map(t=>t.id);return mixCard(m[0],m[1],m[2],m[2].length+' songs')}).join('');
+ const mh=mixes.filter(m=>m[2].length>=3).map(m=>{m[2]=xzSpace(m[2]);M[m[0]]=m[2].map(t=>t.id);return mixCard(m[0],m[1],m[2],m[2].length+' songs')}).join('');
  if(mh)h+='<h2>Made for you</h2><div class="xzs-row">'+mh+'</div>';
  h+=nrHtml();shelf('Recently added','new',all.slice().sort((a,b)=>(b.added||0)-(a.added||0)).slice(0,12));
  const q1=cont.slice(0,4).map((t,i)=>'<button class="xzq" data-xzplay="cont" data-i="'+i+'"><span class="xzqa">'+tile(t)+'</span><b>'+esc(t.title)+'</b></button>'),vm=mixes.filter(m=>M[m[0]]),q2=vm.slice(0,2).map(m=>'<button class="xzq" data-xzmix="'+m[0]+'"><span class="xzqa">'+tile(m[2][0])+'</span><b>'+esc(m[1])+'</b></button>');
@@ -5480,7 +5481,7 @@ html:not(.lite):not(.xz-lean) body .sh .dg:not(#z1):not(#z2):not(#z3):not(#z4):n
    body=al.length?al.map(a=>`<div class="row" role="button" tabindex="0" data-act="favAlbum" data-id="${H(a.id)}"><span class="art" style="${a.art?'background-image:url('+H(a.art)+')':''}"></span><div class="rm"><b>${H(a.title)}</b><small>${H(a.artist)}${a.year?' · '+H(a.year):''}</small></div>${ic('chev',18)}</div>`).join(''):empty('No saved albums yet. Open an album and tap ♡ Save.');
   }else{
    LS.pl=[];
-   body=pls.length?pls.map(({p,i})=>`<div class="row" role="button" tabindex="0" data-act="openpl" data-k="${i}">${plMosaic(p.ids,tint({id:'',album:p.name,artist:'',title:''}),H((p.name[0]||'♪').toUpperCase()))}<div class="rm"><b>${H(p.name)}</b><small>♥ ${p.ids.length} song${p.ids.length===1?'':'s'}</small></div>${ic('chev',18)}</div>`).join(''):empty('No favourite playlists yet. Open one of your playlists and tap ♡ Favourite.');
+   body=pls.length?pls.map(({p,i})=>`<div class="row" role="button" tabindex="0" data-act="openpl" data-k="${i}">${p.art?`<div class="art playlist-art"><img src="${H(p.art)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit"></div>`:plMosaic(p.ids,tint({id:'',album:p.name,artist:'',title:''}),H((p.name[0]||'♪').toUpperCase()))}<div class="rm"><b>${H(p.name)}</b><small>♥ ${p.ids.length} song${p.ids.length===1?'':'s'}</small></div>${ic('chev',18)}</div>`).join(''):empty('No favourite playlists yet. Open one of your playlists and tap ♡ Favourite.');
   }
   return `<h1>${H(AUTO.fv[0])}</h1><div class="bar">${play?'<button class="btn" data-act="plplay">Play</button>':''}${chip('songs','Songs',songs.length)}${chip('radio','Radio',radio.length)}${chip('playlists','Playlists',pls.length)}${chip('albums','Albums',(window.XZFavAlbums?XZFavAlbums.list().length:0))}</div>${body}`;
  };
@@ -5566,7 +5567,7 @@ function fit(){
  var cs=getComputedStyle(lay);
  if(!(cs.display==='flex'&&cs.flexDirection==='column')||getComputedStyle(col).display==='none'){clear();return}
  pl.classList.add('xz-fit');
- var pr=pl.getBoundingClientRect(),topB=top?top.getBoundingClientRect().bottom-pr.top:0;
+ var pr=pl.getBoundingClientRect(),topB=top?top.getBoundingClientRect().bottom-pr.top+pl.scrollTop:0;
  var availH=Math.max(0,pl.clientHeight-topB);
  pl.style.setProperty('--xz-lh',availH+'px');
  var c2=getComputedStyle(lay),pt=parseFloat(c2.paddingTop)||0,pb=parseFloat(c2.paddingBottom)||0,pL=parseFloat(c2.paddingLeft)||0,pR=parseFloat(c2.paddingRight)||0;
@@ -6344,7 +6345,7 @@ const byId=id=>{const t=T.get(id);return t&&t.artist};
 function names(){
  if(view==='library'&&lib.f&&lib.f.k==='artist')each('#main h1',h1=>wrap(h1,lib.f.v));
  if(view==='library'&&!lib.f&&lib.tab==='artists')each('#ll .row[data-k="artist"] b',b=>wrap(b,b.textContent));
- each('#main .row[data-id],#main .tile[data-id],#main .st-row[data-id]',r=>{const a=byId(r.dataset.id);if(!a)return;wrap(r.querySelector('small'),a);const b=r.querySelector('b');if(r.classList.contains('st-tile')&&b&&b.textContent===a)wrap(b,a)});
+ each(view==='library'?'#main .tile[data-id],#main .st-row[data-id]':'#main .row[data-id],#main .tile[data-id],#main .st-row[data-id]',r=>{const a=byId(r.dataset.id);if(!a)return;wrap(r.querySelector('small'),a);const b=r.querySelector('b');if(r.classList.contains('st-tile')&&b&&b.textContent===a)wrap(b,a)});
  each('#main .ol-row small',s=>{const x=seg(s);if(!/^\d+:\d\d$|^Full track$|preview/.test(x))wrap(s,x)});
  each('[data-act="xzAudiusPlay"] small:not(.mu),[data-act="xzLatestPlay"] small:not(.mu),.xzs-c[data-xzplay] small,.xzs-c[data-act="homeSearch"] small',s=>wrap(s,seg(s)));
  each('.xzs-c[data-xzmix^="ar"] b',b=>wrap(b,b.textContent));
@@ -6676,7 +6677,25 @@ addEventListener('wheel',e=>{if(e.target.closest&&e.target.closest('#lyrics-line
 setInterval(()=>{try{if(!document.body.classList.contains('xz-lyr-full'))return;const l=document.getElementById('lyrics-lines'),a=l&&l.querySelector('.lyric-line.active');if(!a)return;const idx=Array.prototype.indexOf.call(a.parentNode.children,a);if(idx===lastIdx||Date.now()-lastTouch<3500)return;lastIdx=idx;l.scrollTo({top:Math.max(0,a.offsetTop-l.clientHeight*.35+a.offsetHeight/2),behavior:'smooth'})}catch(e){}},300);
 }catch(e){console.warn('X.ZON v175',e)}})();
 </script>
-<style id="xz-v177">html body.xz-lyr-full #pl{overflow:hidden!important}</style>
+<style id="xz-v177">html body.xz-lyr-full #pl{overflow:hidden!important}
+/* v179: the player page must scroll vertically from anywhere (cover, title, top bar, lyric lines); horizontal swipes still reach the gesture code */
+html body #pl #artSlot,html body #pl #titleSlot,html body #pl .art-caption,html body #pl .player-topbar,html body #pl .player-layout,html body #pl #lyrics-panel,html body #pl #lyrics-lines,html body #pl #lyrics-lines *{touch-action:pan-y!important}
+html body #pl #lyrics-lines{contain:paint}
+/* v185 (phone, lyrics open, not fullscreen): the player stays exactly as it is with lyrics closed (cover, title, controls do not move or resize). The lyrics sit below it as extra page height, and the player page scrolls down to them. */
+@media(max-width:759px){
+ html body.lyr:not(.xz-lyr-full) #pl#pl{--lyr-h:clamp(320px,64svh,560px);--lyr-gap:18px;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch}
+ html body.lyr:not(.xz-lyr-full) #pl#pl #sidePanel{position:absolute!important;left:max(16px,env(safe-area-inset-left,0px))!important;right:max(16px,env(safe-area-inset-right,0px))!important;top:calc(100% + var(--lyr-gap))!important;width:auto!important;height:var(--lyr-h)!important;min-height:0!important;margin:0!important;flex:none!important;order:0!important;display:flex!important;flex-direction:column!important}
+ html body.lyr:not(.xz-lyr-full) #pl#pl #sidePanel #lyrics-panel{flex:1 1 0!important;min-height:0!important;height:auto!important;margin:0!important;padding:0!important}
+ html body.lyr:not(.xz-lyr-full) #pl#pl #lyrics-lines,html body.lyr:not(.xz-lyr-full) #pl#pl #sidePanel #lyrics-lines.timed,html body.lyr:not(.xz-lyr-full) #pl#pl #lyrics-lines.timed{flex:1 1 0!important;min-height:120px!important;height:auto!important;max-height:none!important}
+ html body.lyr #pl#pl #sidePanel{transition:none!important}
+}
+/* v184: expanded lyrics use the same glass as the full player (the #plbg layer shows through) instead of a near-solid fill, and the player UI behind is hidden so nothing bleeds through */
+html body.xz-lyr-full.xz-lyr-full.xz-lyr-full #pl#pl #lyrics-panel,html body.xz-lyr-full.xz-lyr-full.xz-lyr-full #pl#pl #sidePanel{background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html body.xz-lyr-full #pl .player-topbar,html body.xz-lyr-full #pl .player-art-column,html body.xz-lyr-full #pl .player-details>:not(#sidePanel){visibility:hidden!important}
+/* v180 (phone): the timed lyric list had no height limit, so it grew to the full song and the page scrolled forever; it is now a fixed window and the active line is centred inside it */
+@media(max-width:759px){html body:not(.xz-lyr-full) #pl#pl #sidePanel #lyrics-lines.timed,html body:not(.xz-lyr-full) #pl #lyrics-lines.timed{flex:none!important;height:clamp(200px,40vh,380px)!important;max-height:clamp(200px,40vh,380px)!important;overflow:hidden!important}}
+@media(max-width:759px){html body.lyr:not(.xz-lyr-full) #pl#pl #sidePanel #lyrics-lines.timed{flex:1 1 0!important;height:auto!important;max-height:none!important}}
+</style>
 <script id="xz-v177-js">
 (function(){try{
 const Y=()=>window.XZYT&&XZYT.state;let lastV=-1,lastId=null;
@@ -6690,8 +6709,438 @@ function fitLyr(){const full=document.body.classList.contains('xz-lyr-full');
   const P=(k,v)=>st.setProperty(k,v,'important');P('inset','auto');P('right','auto');P('bottom','auto');P('top','0px');P('left','0px');P('width',innerWidth+'px');P('height',innerHeight+'px');
   const r=el.getBoundingClientRect();if(Math.abs(r.top)>.5)P('top',(-r.top)+'px');if(Math.abs(r.left)>.5)P('left',(-r.left)+'px')}}
 const o=ACT.lyrFull;if(typeof o==='function')ACT.lyrFull=function(){const r=o.apply(this,arguments);fitLyr();setTimeout(fitLyr,60);setTimeout(fitLyr,320);return r};
+/* re-centre the synced lyrics whenever their box changes size (expand / minimise, rotate) */
+let rt=0;function watchLyr(){const l=document.getElementById('lyrics-lines');if(!l||l.__xzro||!window.ResizeObserver)return;l.__xzro=1;
+ new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{try{const p=document.getElementById('lyrics-panel');if(p&&!p.hidden&&l.clientHeight>50)renderLyrics(true)}catch(e){}},60)}).observe(l)}
+setInterval(watchLyr,1000);watchLyr();
+/* expand/minimise: full mode scrolls the list natively, minimised mode centres it with a transform; reset the list and redraw so the two never fight */
+function resetLyr(){const l=document.getElementById('lyrics-lines');if(!l)return;l.style.scrollBehavior='auto';l.scrollTop=0;
+ try{lyricActive=-1;renderLyrics(true)}catch(e){}
+ if(document.body.classList.contains('xz-lyr-full')){const a=l.querySelector('.lyric-line.active');if(a)l.scrollTop=Math.max(0,a.offsetTop-l.clientHeight*.35+a.offsetHeight/2)}
+ requestAnimationFrame(()=>{l.style.scrollBehavior=''})}
+const o2=ACT.lyrFull;if(typeof o2==='function')ACT.lyrFull=function(){const r=o2.apply(this,arguments);[30,160,480].forEach(t=>setTimeout(resetLyr,t));return r};
+document.addEventListener('scroll',e=>{const t=e.target;if(t&&t.id==='lyrics-lines'&&t.classList.contains('timed')&&!document.body.classList.contains('xz-lyr-full')&&t.scrollTop>0){t.style.scrollBehavior='auto';t.scrollTop=0}},true);
+/* phone: the player page may not scroll past the end of its own content */
+function clampPl(){const pl=document.getElementById('pl');if(!pl||innerWidth>=760||document.body.classList.contains('xz-lyr-full')||pl.scrollTop<=0)return;
+ const pr=pl.getBoundingClientRect();let bottom=0;
+ for(const e of [document.getElementById('lyrics-panel'),document.getElementById('qw'),document.getElementById('sidePanel'),pl.querySelector('.player-layout')]){if(!e)continue;const r=e.getBoundingClientRect();if(r.height>0&&getComputedStyle(e).display!=='none')bottom=Math.max(bottom,r.bottom-pr.top+pl.scrollTop)}
+ const max=Math.max(0,bottom+24-pl.clientHeight);if(pl.scrollTop>max+2)pl.scrollTop=max}
+/* v187: clampPl scroll listener removed - it rewrote scrollTop during native scrolling/overscroll (jitter) */
 addEventListener('resize',fitLyr,{passive:true});setInterval(()=>{if(document.body.classList.contains('xz-lyr-full')||document.querySelector('#sidePanel[style*="inset"],#lyrics-panel[style*="inset"]'))fitLyr()},400);
 }catch(e){console.warn('X.ZON v177',e)}})();
+</script>
+<script id="xz-v185-js">
+/* v185 (phone): lyrics now live below the player inside the scrolling page. Full-screen lyrics are position:fixed inside the page, so jump to the top when expanding and put the scroll position back when minimising. */
+(function(){try{
+const o=ACT.lyrFull;if(typeof o!=='function')return;let saved=0;
+ACT.lyrFull=function(){const pl=document.getElementById('pl'),full=document.body.classList.contains('xz-lyr-full'),phone=innerWidth<760;
+ if(pl&&phone&&!full){saved=pl.scrollTop;pl.style.scrollBehavior='auto';pl.scrollTop=0}
+ const r=o.apply(this,arguments);
+ if(pl&&phone&&full){const y=saved;requestAnimationFrame(()=>requestAnimationFrame(()=>{pl.style.scrollBehavior='auto';pl.scrollTop=y;pl.style.scrollBehavior=''}))}
+ else if(pl)setTimeout(()=>{pl.style.scrollBehavior=''},50);
+ return r};
+}catch(e){console.warn('X.ZON v185',e)}})();
+</script>
+<style id="xz-v187">
+/* v187 (phone): with lyrics closed the player page never scrolls, so a swipe down anywhere always dismisses it */
+@media(max-width:759px) and (min-height:640px){html body:not(.lyr):not(.xz-lyr-full):not(.xz-lyr-busy) #pl#pl{overflow-y:hidden!important}}
+/* smoother native scrolling of the player page: no rubber-band fights, own compositor layer */
+@media(max-width:759px){html body.lyr #pl#pl{overscroll-behavior-y:none;will-change:scroll-position}}
+/* while the lyrics morph, the player UI stays rendered (it fades with the spring) and the page keeps its height so nothing jumps */
+html body.xz-lyr-busy.xz-lyr-full #pl .player-topbar,html body.xz-lyr-busy.xz-lyr-full #pl .player-art-column,html body.xz-lyr-busy.xz-lyr-full #pl .player-details>:not(#sidePanel){visibility:visible!important}
+@media(max-width:759px){html body.xz-lyr-busy.xz-lyr-full #pl#pl{overflow-y:auto!important;overflow-x:hidden!important}}
+html body.xz-lyr-notrans #pl #lyrics-panel,html body.xz-lyr-notrans #pl #lyrics-panel *{transition:none!important}
+html body.xz-lyr-busy #pl#pl #sidePanel{will-change:clip-path,opacity;pointer-events:none}
+</style>
+<script id="xz-v187-js">
+/* v187: lyrics expand <-> minimise as ONE spring-driven morph (same spring as the player sheet). One progress value p (0 = the small lyric card, 1 = full-screen lyrics):
+   the full-screen lyrics are clipped to the card's rectangle and open out of it while the player UI cross-fades, all from the same p, so it is interruptible and reversible mid-flight. */
+(function(){try{
+const $1=id=>document.getElementById(id),B=()=>document.body;
+const ICO={e:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>',c:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>'};
+const ramp=(p,a,b)=>{const t=Math.min(1,Math.max(0,(p-a)/(b-a)));return t*t*(3-2*t)};
+const FLOOR=.2,RAD=26,GEOM=['inset','top','left','right','bottom','width','height'];
+const phone=()=>innerWidth<760;
+const reduced=()=>window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+const uiEls=()=>{const pl=$1('pl');return pl?[...pl.querySelectorAll('.player-topbar,.player-art-column,.player-details>:not(#sidePanel)')]:[]};
+const strip=()=>{for(const e of [$1('sidePanel'),$1('lyrics-panel')])if(e)GEOM.forEach(k=>e.style.removeProperty(k))};
+/* the card's rectangle as a clip: {t,r,b,l} insets from the viewport edges; a card that is off-screen collapses toward the lower part of the screen */
+function slot(r){const vw=innerWidth,vh=innerHeight;let t=Math.max(0,r.top),b=Math.max(0,vh-r.bottom),l=Math.max(0,r.left),rt=Math.max(0,vw-r.right);
+ if(r.height<24||r.top>vh-48||r.bottom<48){t=vh*.62;b=0;l=vw*.07;rt=vw*.07}return{t,r:rt,b,l}}
+/* plain class switch (what the old expand button did, minus its scroll resets and timers) */
+let ntT=0;function setFull(on){const b=B();b.classList.add('xz-lyr-notrans');clearTimeout(ntT);ntT=setTimeout(()=>b.classList.remove('xz-lyr-notrans'),420);b.classList.toggle('xz-lyr-full',on);
+ document.querySelectorAll('.lyr-ex').forEach(x=>{x.setAttribute('aria-label',on?'Collapse lyrics':'Expand lyrics');x.innerHTML=on?ICO.c:ICO.e});
+ try{lyricActive=-1;renderLyrics(true)}catch(e){}}
+function centreActive(){const l=$1('lyrics-lines');if(!l)return;l.style.scrollBehavior='auto';
+ if(B().classList.contains('xz-lyr-full')){const a=l.querySelector('.lyric-line.active');l.scrollTop=a?Math.max(0,a.offsetTop-l.clientHeight*.35+a.offsetHeight/2):0}else l.scrollTop=0;
+ requestAnimationFrame(()=>{l.style.scrollBehavior=''})}
+function spacer(on){const pl=$1('pl');if(!pl)return;let e=$1('xzLyrSpacer');
+ if(!on){if(e)e.remove();return}
+ if(!phone())return;if(!e){e=document.createElement('div');e.id='xzLyrSpacer';e.setAttribute('aria-hidden','true');pl.appendChild(e)}
+ {const h=(Math.min(560,Math.max(320,innerHeight*.64))+18)+'px';e.style.cssText='display:block!important;flex:none!important;width:1px!important;height:'+h+'!important;min-height:'+h+'!important;max-height:none!important;pointer-events:none'}}
+const L={on:false,p:0,v:0,target:0,raf:0,c:null,saved:0,t0:0};
+function apply(p){const sp=$1('sidePanel');if(!sp||!L.c)return;const c=L.c,k=1-Math.min(1,Math.max(0,p));
+ sp.style.clipPath='inset('+c.t*k+'px '+c.r*k+'px '+c.b*k+'px '+c.l*k+'px round '+RAD*k+'px)';
+ sp.style.opacity=String(FLOOR+(1-FLOOR)*ramp(p,.1,.6));
+ const o=String(1-ramp(p,0,.3));for(const e of uiEls())e.style.opacity=o}
+function clearInline(){const sp=$1('sidePanel');if(sp){sp.style.clipPath='';sp.style.opacity='';sp.style.transform=''}for(const e of uiEls())e.style.opacity=''}
+function finish(){cancelAnimationFrame(L.raf);L.raf=0;const b=B(),sp=$1('sidePanel'),pl=$1('pl');
+ const wantFull=L.target===1&&pOpen;L.on=false;L.p=wantFull?1:0;L.v=0;
+ if(wantFull){if(!b.classList.contains('xz-lyr-full'))setFull(true);const sp0=$1('sidePanel');if(sp0){sp0.style.clipPath='';sp0.style.opacity='';sp0.style.transform=''}b.classList.remove('xz-lyr-busy');spacer(false);setTimeout(()=>{if(!L.on)for(const e of uiEls())e.style.opacity=''},500);[0,70,200].forEach(t=>setTimeout(centreActive,t))}
+ else{strip();if(b.classList.contains('xz-lyr-full'))setFull(false);clearInline();b.classList.remove('xz-lyr-busy');spacer(false);
+  if(phone()&&pl&&b.classList.contains('lyr')){pl.style.scrollBehavior='auto';pl.scrollTop=L.saved;pl.style.scrollBehavior=''}
+  centreActive();[60,200].forEach(t=>setTimeout(centreActive,t));
+  if(sp&&sp.animate&&!reduced())sp.animate([{opacity:FLOOR},{opacity:1}],{duration:200,easing:'ease-out'})}}
+function tick(now){
+ if(!pOpen){L.target=0;L.p=0;finish();return}
+ const dt=Math.min(Math.max((now-L.t0)/1000,0),1/30);L.t0=now;
+ const K=MORPH_CFG.SPRING_STIFFNESS,D=2*MORPH_CFG.SPRING_DAMPING_RATIO*Math.sqrt(K),n=Math.max(1,Math.ceil(dt*240)),h=dt/n;
+ for(let i=0;i<n;i++){L.v+=(-K*(L.p-L.target)-D*L.v)*h;L.p+=L.v*h}
+ const done=Math.abs(L.p-L.target)<.0005&&Math.abs(L.v)<.01;
+ if(done){L.p=L.target;apply(L.p);finish();return}
+ apply(L.p);L.raf=requestAnimationFrame(tick)}
+function go(want){const b=B(),pl=$1('pl'),sp=$1('sidePanel');
+ if(!L.on){
+  L.saved=pl?pl.scrollTop:0;
+  if(want){ /* expand: measure the card, then flip to the full layout in the same frame */
+   L.c=slot(sp.getBoundingClientRect());spacer(true);b.classList.add('xz-lyr-busy');setFull(true);L.p=0;L.v=0;apply(0);centreActive();
+  }else{    /* minimise: bring the page back to where the card was, measure it by a one-off synchronous class flip */
+   spacer(true);b.classList.add('xz-lyr-busy');
+   if(phone()&&pl&&L.lastScroll){pl.style.scrollBehavior='auto';pl.scrollTop=L.lastScroll;pl.style.scrollBehavior=''}
+   const lp=$1('lyrics-panel'),els=[sp,lp].filter(Boolean),css=els.map(e=>e.style.cssText);
+   strip();b.classList.remove('xz-lyr-full');const r=sp.getBoundingClientRect();b.classList.add('xz-lyr-full');els.forEach((e,i)=>{e.style.cssText=css[i]});
+   L.c=slot(r);L.saved=pl?pl.scrollTop:0;L.p=1;L.v=0;apply(1)}
+  L.on=true;L.t0=performance.now();L.raf=requestAnimationFrame(tick)}
+ L.target=want?1:0;if(want)L.lastScroll=L.saved}
+ACT.lyrFull=function(){const b=B(),sp=$1('sidePanel');if(!sp)return;
+ const isFull=L.on?L.target===1:b.classList.contains('xz-lyr-full');
+ if(!pOpen||reduced()){L.on=false;cancelAnimationFrame(L.raf);clearInline();b.classList.remove('xz-lyr-busy');spacer(false);strip();setFull(!isFull);[0,70,200].forEach(t=>setTimeout(centreActive,t));return}
+ go(!isFull)};
+/* phone: when the lyrics close, bring the page back to the top so the player is whole again */
+new MutationObserver(()=>{const pl=$1('pl'),b=B();if(!pl||phone()===false||b.classList.contains('lyr')||b.classList.contains('xz-lyr-full')||b.classList.contains('xz-lyr-busy')||pl.scrollTop<=0)return;try{pl.scrollTo({top:0,behavior:'smooth'})}catch(e){pl.scrollTop=0}}).observe(document.body,{attributes:true,attributeFilter:['class']});
+}catch(e){console.warn('X.ZON v187',e)}})();
+</script>
+<style id="xz-v188">
+/* phone: the lyrics page follows the visible screen (not the taller toolbar-less one) and leaves room under the lyric buttons */
+@media(max-width:759px){
+ html body.lyr:not(.xz-lyr-full) #pl#pl{height:100dvh!important;min-height:0!important;bottom:auto!important;overflow-anchor:none}
+ /* the lyric card fills the screen once scrolled up; the room under it hangs off the panel, leaving #pl::after (the background tint) alone */
+ html body.lyr:not(.xz-lyr-full) #pl#pl#pl{--lyr-h:max(320px,calc(100dvh - 100px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)))}
+ html body.lyr:not(.xz-lyr-full) #pl#pl#pl #sidePanel::after{content:"";position:absolute;top:100%;left:0;width:1px;height:calc(40px + env(safe-area-inset-bottom,0px));visibility:hidden;pointer-events:none}
+}
+/* wrapped segmented controls (Default sort): a rounded box, not a giant capsule */
+@media(max-width:899px){
+ html body #main .s3 .s3-seg{border-radius:22px!important}
+ html body #main .s3 .s3-seg .chip{border-radius:18px!important}
+}
+</style>
+<script id="xz-v188-js">
+/* lyrics expand <-> minimise: fade out, swap the layout while invisible, fade back in */
+(function(){try{
+let busy=false,saved=0;
+const ICO={e:'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7',c:'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7'};
+ACT.lyrFull=function(){
+ const b=document.body,pl=document.getElementById('pl');if(!pl||busy)return;busy=true;
+ const on=!b.classList.contains('xz-lyr-full'),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const els=[...pl.querySelectorAll(':scope>.player-topbar,:scope>.player-layout')];
+ const fade=(from,to,ms)=>els.map(e=>e.animate([{opacity:from},{opacity:to}],{duration:calm?1:ms,easing:'ease',fill:'forwards'}));
+ const out=fade(1,0,180);
+ setTimeout(()=>{
+  try{
+   b.classList.add('xz-lyr-notrans');
+   if(on)saved=pl.scrollTop;
+   b.classList.toggle('xz-lyr-full',on);
+   pl.style.scrollBehavior='auto';pl.scrollTop=on?0:saved;pl.style.scrollBehavior='';
+   document.querySelectorAll('.lyr-ex').forEach(x=>{x.setAttribute('aria-label',on?'Collapse lyrics':'Expand lyrics');x.querySelector('path')?.setAttribute('d',on?ICO.c:ICO.e)});
+   dispatchEvent(new Event('resize'));
+   lyricActive=-1;renderLyrics(true);
+   const l=document.getElementById('lyrics-lines'),a=l&&l.querySelector('.lyric-line.active');
+   if(l){l.style.scrollBehavior='auto';l.scrollTop=on&&a?Math.max(0,a.offsetTop-l.clientHeight*.35+a.offsetHeight/2):0;l.style.scrollBehavior=''}
+  }catch(e){console.warn('X.ZON v188',e)}
+  /* two frames so the new layout is painted before it appears */
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   const inn=fade(0,1,260);out.forEach(x=>x.cancel());
+   setTimeout(()=>{inn.forEach(x=>x.cancel());b.classList.remove('xz-lyr-notrans');busy=false},calm?20:280)}))
+ },calm?5:190)};
+}catch(e){console.warn('X.ZON v188',e)}})();
+</script>
+<script id="xz-v190-js">
+/* ===== recommendations: taste score, artist spacing, smart mix, YouTube playlist import ===== */
+function xzScorer(all){const now=Date.now(),art=new Map();
+ for(const t of all){const a=art.get(t.artist)||0;art.set(t.artist,a+(t.plays||0)+(t.fav?3:0)-(t.skips||0))}
+ return t=>{const p=t.plays||0,k=t.skips||0,h=t.last?(now-t.last)/36e5:1e9;
+  return Math.log2(1+p)*3 +(t.fav?6:0) -(k/(p+k+2))*8 +Math.log2(1+Math.max(0,art.get(t.artist)||0))*1.5
+   +((window.XZFavArtists&&XZFavArtists.has(t.artist))?4:0) +(h<1e8?3*Math.exp(-h/336):0) -(h<3?5:0)}}
+/* keep the order, but avoid the same artist twice in a row */
+function xzSpace(list){const rest=list.slice(),out=[];while(rest.length){const prev=out.length&&out[out.length-1].artist;let i=rest.findIndex(t=>t.artist!==prev);out.push(rest.splice(i<0?0:i,1)[0])}return out}
+(function(){
+const save=(name,ids)=>{PL.push(normalizePlaylist({name,ids}));svPL();R()};
+ACT.smartmix=async function(){
+ const v=await ask({title:'Smart mix',fields:[{label:'Artist or song to build around'}],ok:'Build'});if(!v||!v[0].trim())return;
+ const q=v[0].trim().toLowerCase(),all=[...T.values()].filter(t=>t&&t.title&&!(t.ext&&t.ext.temp));
+ const seeds=all.filter(t=>(t.title+' '+t.artist).toLowerCase().includes(q));
+ if(!seeds.length){toast('Nothing in your library matches that');return}
+ const artists=new Set(seeds.map(t=>t.artist)),genres=new Set(seeds.map(t=>t.genre).filter(g=>g&&g!=='Unknown'));
+ /* songs you keep in the same playlists as the seed count as related */
+ const near=new Map();for(const p of PL)if(p.ids.some(id=>seeds.some(t=>t.id===id)))for(const id of p.ids)near.set(id,(near.get(id)||0)+1);
+ const sc=xzScorer(all),rank=all.map(t=>[sc(t)+(artists.has(t.artist)?12:0)+(genres.has(t.genre)?6:0)+(near.get(t.id)||0)*7+Math.random()*5,t,artists.has(t.artist)||genres.has(t.genre)||near.has(t.id)]).sort((a,b)=>b[0]-a[0]);
+ const rel=rank.filter(x=>x[2]).slice(0,22),fill=rank.filter(x=>!x[2]).slice(0,25-rel.length);
+ const list=xzSpace(rel.concat(fill).map(x=>x[1]));save(v[0].trim()+' mix',list.map(t=>t.id));toast('Made a mix of '+list.length+' songs')};
+
+const loadApi=()=>new Promise((res,rej)=>{if(window.YT&&YT.Player)return res();const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=rej;document.head.appendChild(s);
+ let n=0;const i=setInterval(()=>{if(window.YT&&YT.Player){clearInterval(i);res()}else if(++n>60){clearInterval(i);s.remove();rej()}},200)});
+/* YouTube's own player lists the video ids in a playlist (no API key needed) */
+const listIds=list=>new Promise((res,rej)=>{const box=document.createElement('div'),el=document.createElement('div');box.style.cssText='position:fixed;left:-9999px;top:0';box.appendChild(el);document.body.appendChild(box);
+ let pl,iv;const end=ids=>{clearInterval(iv);clearTimeout(to);try{pl.destroy()}catch(e){}box.remove();ids?res(ids):rej()};const to=setTimeout(()=>end(),15000);
+ pl=new YT.Player(el,{width:200,height:200,events:{onReady:()=>{pl.cuePlaylist({listType:'playlist',list});iv=setInterval(()=>{const a=pl.getPlaylist&&pl.getPlaylist();if(a&&a.length)end(a.slice())},300)},onError:()=>end()}})});
+async function info(id){try{const r=await fetch('https://noembed.com/embed?url='+encodeURIComponent('https://www.youtube.com/watch?v='+id));const j=await r.json();if(j.error)return null;return{title:j.title,artist:String(j.author_name||'').replace(/ - Topic$/i,'')}}catch(e){return{}}}
+/* full playlist (any length) from the public Piped servers: follows their page links until the end */
+async function pipedAll(list){
+ const bases=['https://pipedapi.kavin.rocks','https://pipedapi.adminforge.de','https://api.piped.private.coffee'];
+ const get=async u=>{const r=await fetch(u,{signal:AbortSignal.timeout(10000)});if(!r.ok)throw 0;return r.json()};
+ const one=async base=>{let j=await get(base+'/playlists/'+list);const items=(j.relatedStreams||[]).slice();if(!items.length)throw 0;let np=j.nextpage;
+  while(np&&items.length<5000){try{j=await get(base+'/nextpage/playlists/'+list+'?nextpage='+encodeURIComponent(np))}catch(e){break}const r=j.relatedStreams||[];if(!r.length)break;items.push(...r);np=j.nextpage}
+  return items};
+ const all=await Promise.race([Promise.allSettled(bases.map(one)),new Promise(r=>setTimeout(()=>r([]),60000))]);
+ let best=[];for(const x of all)if(x.status==='fulfilled'&&x.value.length>best.length)best=x.value;
+ const map=new Map(),order=[];
+ for(const x of best){const id=(String(x.url).match(/v=([\w-]{11})/)||[])[1];if(!id||map.has(id))continue;map.set(id,{title:x.title,artist:String(x.uploaderName||'').replace(/ - Topic$/i,''),dur:Number(x.duration)||0});order.push(id)}
+ return{map,order}}
+/* lengths come from the public Piped servers when one answers; otherwise each song learns its length on first play */
+async function ytTimes(list){const one=async base=>{const r=await fetch(base+'/playlists/'+list,{signal:AbortSignal.timeout(6000)});const j=await r.json();if(!j.relatedStreams||!j.relatedStreams.length)throw 0;return new Map(j.relatedStreams.map(x=>[(String(x.url).match(/v=([\w-]{11})/)||[])[1],Number(x.duration)||0]))};
+ try{return await Promise.any(['https://pipedapi.kavin.rocks','https://pipedapi.adminforge.de','https://api.piped.private.coffee'].map(one))}catch(e){return new Map()}}
+setInterval(()=>{try{const t=cur(),S=window.XZYT&&XZYT.state;if(t&&t.yt&&!t.dur&&S&&S.on&&S.playing&&S.id===t.ext.yt&&S.cur>2&&S.dur>0){t.dur=Math.round(S.dur);svM(t)}}catch(e){}},1500);
+let busy=false;
+ACT.ytplimp=async function(preset){
+ if(busy){toast('Still importing');return}
+ const v=Array.isArray(preset)?preset:await ask({title:'Import YouTube playlist',fields:[{label:'Playlist link'},{label:'Name'}],ok:'Import'});if(!v)return;
+ const m=String(v[0]).trim().match(/[?&]list=([\w-]+)/)||String(v[0]).trim().match(/^((?:PL|OL|UU|FL)[\w-]{10,})$/);
+ if(!m){toast('That link has no playlist in it');return}
+ busy=true;toast('Reading playlist…');
+ try{let ids=[],pm=new Map();
+  try{const pp=await pipedAll(m[1]);pm=pp.map;ids=pp.order}catch(e){}
+  try{await loadApi();const a=await listIds(m[1]);if(a.length>ids.length)ids=a}catch(e){}
+  if(!ids.length)throw 0;const out=[];
+  for(let i=0;i<ids.length;i+=6){const part=ids.slice(i,i+6),got=await Promise.all(part.map(id=>T.has('yt_'+id)?{}:(pm.get(id)&&pm.get(id).title?Promise.resolve(pm.get(id)):info(id))));
+   part.forEach((id,j)=>{const d=got[j];if(!d)return;const tid='yt_'+id,art='https://i.ytimg.com/vi/'+id+'/mqdefault.jpg';
+    if(!T.has(tid))T.set(tid,{id:tid,title:d.title||'YouTube video',artist:d.artist||'YouTube',album:'YouTube',genre:'',folder:'',lyrics:'',dur:0,added:Date.now(),plays:0,skips:0,fav:0,last:0,src:'youtube',pid:id,yt:1,ext:{yt:id,temp:1,art}});
+    promoteRemote(T.get(tid));out.push(tid)})}
+  const times=pm.size?new Map([...pm].map(([k,v])=>[k,v.dur])):await ytTimes(m[1]);for(const tid of out){const t=T.get(tid),d=times.get(t.ext.yt);if(d&&!t.dur){t.dur=d;svM(t)}}
+  if(!out.length)throw 0;save(v[1].trim()||'YouTube playlist',[...new Set(out)]);toast('Imported '+out.length+' songs')}
+ catch(e){toast('Couldn’t read it. Make sure it’s public or unlisted, and that the app is hosted online')}
+ busy=false};
+})();
+</script>
+<script id="xz-v192-js">
+/* ===== one importer: YouTube, Spotify, Apple Music links and song list files ===== */
+(function(){
+const AM='xz-am-token';
+const get=k=>{try{return localStorage.getItem(k)||''}catch(e){return''}},set=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}};
+let busy=false;
+/* find a playable version of each song (your files first, then online), keeping the order */
+async function addSongs(name,songs){
+ if(!songs.length){toast('No songs found in that playlist');return}
+ if(!window.XZMatch){toast('Song matching isn’t available');return}
+ const out=new Array(songs.length);let next=0,done=0;
+ toast('Finding '+songs.length+' songs…');
+ const work=async()=>{while(next<songs.length){const i=next++;try{const r=await XZMatch.resolve(songs[i],{signal:AbortSignal.timeout(30000)}),t=r&&XZMatch.toTrack(r);if(t){promoteRemote(t);out[i]=t.id}}catch(e){}if(++done%20===0)toast('Matched '+done+' of '+songs.length)}};
+ await Promise.all([work(),work(),work()]);
+ const ids=[...new Set(out.filter(Boolean))];if(!ids.length){toast('Couldn’t find any of these songs right now. Try again later.');return}
+ PL.push(normalizePlaylist({name,ids}));svPL();R();toast('Added '+ids.length+' of '+songs.length+' songs')}
+/* Spotify, no login: read the public embed page of the playlist (the same data Spotify's own embed player shows). Needs no Client ID. Max about 100 songs. */
+const unesc=t=>String(t||'').replace(/\u00a0/g,' ').trim();
+function findList(o,d){if(!o||typeof o!=='object'||d>14)return null;if(Array.isArray(o.trackList)&&o.trackList.length)return o;for(const k in o){const r=findList(o[k],d+1);if(r)return r}return null}
+async function fetchText(url,ms){
+ const proxies=[u=>u,u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u),u=>'https://corsproxy.io/?url='+encodeURIComponent(u),u=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u)];
+ for(const px of proxies){try{const r=await fetch(px(url),{signal:AbortSignal.timeout(ms||15000)});if(!r.ok)continue;const t=await r.text();if(t&&t.indexOf('__NEXT_DATA__')>-1)return t}catch(e){}}
+ return''}
+function parseEmbed(html){
+ const m=html.match(/<script[^>]*id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);if(!m)return null;
+ let j;try{j=JSON.parse(m[1])}catch(e){return null}
+ const ent=findList(j,0);if(!ent)return null;
+ const songs=ent.trackList.filter(t=>t&&t.title).map(t=>({title:unesc(t.title),artist:unesc(t.subtitle).replace(/\s*,\s*/g,', '),album:'',dur:(Number(t.duration)||0)/1000}));
+ return{name:unesc(ent.name||ent.title),songs}}
+async function spotifyPublic(id,name){
+ toast('Reading the Spotify playlist…');
+ const html=await fetchText('https://open.spotify.com/embed/playlist/'+id);
+ const d=html&&parseEmbed(html);
+ if(!d||!d.songs.length){toast('Couldn’t read that Spotify playlist. It may be private, or the free lookup servers are down. A song list file works too.');return}
+ if(d.songs.length>=100)toast('Spotify shares the first 100 songs of a playlist without sign-in');
+ await addSongs(name||d.name||'Spotify playlist',d.songs)}
+window.xzParseSpotifyEmbed=parseEmbed;
+async function apple(sf,id,name){
+ let tk=get(AM);
+ if(!tk){const v=await ask({title:'Apple Music setup',fields:[{label:'Apple Music developer token (needs Apple Developer membership)'}],ok:'Continue'});if(!v||!v[0].trim())return;tk=v[0].trim()}
+ try{const api=async u=>{const r=await fetch('https://api.music.apple.com'+u,{headers:{Authorization:'Bearer '+tk}});if(!r.ok)throw r.status;return r.json()};
+  const d=(await api('/v1/catalog/'+sf+'/playlists/'+id)).data[0];set(AM,tk);const songs=[];let page=d.relationships.tracks;
+  while(page&&songs.length<500){for(const x of page.data){const a=x.attributes;if(a)songs.push({title:a.name,artist:a.artistName,album:a.albumName||'',dur:(a.durationInMillis||0)/1000})}page=page.next?await api(page.next):null}
+  await addSongs(name||d.attributes.name,songs)}
+ catch(e){if(e===401||e===403)set(AM,'');toast('Apple Music couldn’t share that playlist. A song list file works too.')}}
+ACT.plimport=async function(){
+ const v=await ask({title:'Import playlists',fields:[{label:'YouTube, Spotify or Apple Music link'},{label:'Name (optional)'}],ok:'Import'});if(!v)return;
+ const link=String(v[0]).trim(),name=String(v[1]||'').trim();let m;
+ if((m=link.match(/spotify(?:\.com\/(?:intl-\w+\/)?playlist\/|:playlist:)(\w+)/)))return spotifyPublic(m[1],name);
+ if((m=link.match(/music\.apple\.com\/(\w\w)\/playlist\/(?:[^/?]+\/)?(pl\.[\w-]+)/)))return apple(m[1],m[2],name);
+ if(/youtu\.?be/.test(link)||/^(PL|OL|UU|FL)[\w-]{10,}$/.test(link))return ACT.ytplimp([link,name]);
+ toast('That isn’t a playlist link I recognise')};
+function parseList(text){
+ const rows=[];let row=[],c='',q=false;text=text.replace(/^\uFEFF/,'')+'\n';
+ const first=text.split('\n')[0],csv=/(^|,)"?(track name|title|name|song)"?\s*(,|\r?$)/i.test(first);
+ if(!csv)return text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split(/\s+[-–—]\s+/);return p.length>1?{artist:p[0],title:p.slice(1).join(' - ')}:{artist:'',title:l}});
+ for(let i=0;i<text.length;i++){const ch=text[i];if(q){if(ch==='"'){if(text[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"')q=true;else if(ch===','){row.push(c);c=''}else if(ch==='\n'){row.push(c.replace(/\r$/,''));if(row.some(Boolean))rows.push(row);row=[];c=''}else c+=ch}
+ const h=rows.shift().map(x=>x.trim().toLowerCase()),col=r=>h.findIndex(x=>r.test(x)),ti=col(/^(track name|title|name|song)$/),ar=col(/^artist/),al=col(/^album( name)?$/);
+ return rows.map(r=>({title:r[ti]||'',artist:ar<0?'':(r[ar]||'').replace(/;/g,', '),album:al<0?'':r[al]||''})).filter(x=>x.title)}
+ACT.pllist=function(){const f=document.createElement('input');f.type='file';f.accept='.csv,.txt,text/csv,text/plain';
+ f.onchange=async()=>{const x=f.files[0];if(!x||busy)return;busy=true;try{await addSongs(x.name.replace(/\.\w+$/,''),parseList(await x.text()).slice(0,500))}finally{busy=false}};f.click()};
+window.xzParseList=parseList;
+})();
+</script>
+
+
+<style id="xz-v194-css">
+/* queue open: the whole player scrolls by touch, and the list hands scrolling on at its ends */
+html body:not(.xz-lyr-full) #pl#pl:has(#qw .qlist){overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch}
+html body #pl#pl #sidePanel #qw .qlist,#qw .qlist{overscroll-behavior-y:auto}
+/* top label: where the music is playing from (tap to go there) */
+html body #pl .player-top-label{min-width:0;flex:1 1 auto;text-align:center}
+html body #pl #playerSourceLabel{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;padding:10px 12px;margin:-10px 0;border-radius:999px;-webkit-tap-highlight-color:transparent;text-decoration:none}
+html body #pl #playerSourceLabel:active{opacity:.55}
+#pl #ftxt small .xzan{padding:6px 0}
+/* shuffle: one switch everywhere */
+.btn.js-shuf.on{background:var(--ac)!important;color:#fff!important}
+/* playlist page header: cover and banner like album and artist pages */
+.xzp-hero{position:relative;overflow:hidden;border-radius:var(--r-lg,22px);margin:0 0 12px;padding:18px 16px 14px;min-height:230px;display:flex;flex-direction:column;justify-content:flex-end;isolation:isolate}
+.xzp-bg{position:absolute;inset:-30px;width:calc(100% + 60px);height:calc(100% + 60px);object-fit:cover;filter:blur(30px) saturate(1.35);opacity:.8;z-index:-2}
+.xzp-bg.none{filter:none;opacity:1;background:linear-gradient(135deg,color-mix(in srgb,var(--ac) 70%,var(--bg)),color-mix(in srgb,var(--ac) 25%,var(--bg)))}
+.xzp-shade{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,.05),var(--bg) 97%);z-index:-1}
+.xzp-id{display:flex;gap:16px;align-items:flex-end}
+.xzp-cv{flex:none;width:min(150px,38vw);aspect-ratio:1;border-radius:var(--r-lg,16px);overflow:hidden;background:var(--sc);display:grid;place-items:center;font-size:48px;color:var(--mu);box-shadow:0 10px 30px rgba(0,0,0,.28)}
+.xzp-cv.m4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.xzp-cv img{width:100%;height:100%;object-fit:cover;display:block}
+.xzp-tx{min-width:0;flex:1}
+#main .xzp-t{margin:0;font-size:clamp(24px,7vw,36px);line-height:1.1;overflow-wrap:anywhere}
+.xzp-m{display:block;color:var(--mu);margin-top:6px}
+.xzp-b{display:flex;gap:10px;margin:14px 0 4px;align-items:center}
+.xzp-b .btn{flex:1}
+.xzp-mo{flex:none;width:46px;height:46px;border:0;border-radius:999px;background:var(--ln);color:var(--tx);display:grid;place-items:center;cursor:pointer;font-size:22px;line-height:1}
+@media(min-width:760px){.xzp-hero{min-height:300px}.xzp-cv{width:180px}}
+</style>
+<script id="xz-v194-js">
+(function(){
+const primary=x=>String(x||'').split(/\s*[\(\[]?\b(?:feat\.?|ft\.|featuring)\s/i)[0].trim();
+const mobile=()=>!matchMedia('(min-width:760px)').matches;
+
+/* ---- 1. artist under the song title in the full player opens the artist page (the mini player stays as it is) ---- */
+function linkArtist(t){
+ const s=document.querySelector('#ftxt small');if(!s||!t||!t.artist||(t.ext&&(t.ext.radio||t.ext.live)))return;
+ const name=String(t.artist).trim();if(!name||/^unknown( artist)?$/i.test(name)||s.querySelector('.xzan'))return;
+ const txt=s.textContent,i=txt.indexOf(name);if(i<0)return;
+ const a=document.createElement('span');a.className='xzan';a.setAttribute('role','link');a.tabIndex=0;a.dataset.n=primary(name);a.textContent=name;
+ s.textContent='';s.append(txt.slice(0,i),a,txt.slice(i+name.length))}
+
+/* ---- 2. where the music is playing from: playlist, smart list, album, artist, library group or mix ---- */
+let ctx=null;try{ctx=JSON.parse(localStorage.getItem('xz-playctx')||'null')}catch(e){}
+const saveCtx=()=>{try{ctx?localStorage.setItem('xz-playctx',JSON.stringify(ctx)):localStorage.removeItem('xz-playctx')}catch(e){}};
+function viewCtx(){
+ if(view==='album'&&window.XZAlbum){const S=XZAlbum._state();if(!S)return null;const a=S.a||{},f=S.find||{};
+  const ref=S.id!=null?{id:S.id,title:a.title,artist:a.artist,art:a.art}:S.find;
+  return{t:'album',ref,title:a.title||f.title||'',artist:a.artist||f.artist||''}}
+ if(view==='artist'&&window.XZArtist){const S=XZArtist._state();if(!S)return null;return{t:'artist',key:S.key,name:(S.a&&S.a.name)||(/^\d+$/.test(String(S.key))?'':String(S.key))}}
+ if(view!=='library')return null;
+ if(plOpen!=null){if(typeof plOpen==='string')return AUTO[plOpen]?{t:'auto',k:plOpen}:null;const p=PL[+plOpen];return p?{t:'pl',uid:p.uid}:null}
+ if(lib.f&&lib.f.v)return{t:'grp',k:lib.f.k,v:String(lib.f.v)};
+ return null}
+function ctxName(t){
+ if(!ctx)return'';
+ switch(ctx.t){
+  case'pl':{const p=PL.find(x=>x.uid===ctx.uid);return p&&(!t||p.ids.includes(t.id))?p.name:''}
+  case'auto':return AUTO[ctx.k]?AUTO[ctx.k][0]:'';
+  case'grp':return ctx.v||'';
+  case'album':return ctx.title||'';
+  case'artist':return ctx.name||'';
+  case'mix':return ctx.name||'';
+ }return''}
+/* a tap on a page remembers the page it came from, so the source is right even when playing starts a moment later */
+let pend=null;
+document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest||t.closest('#pl,#mini,#layer,#nav'))return;
+ let c=null;try{c=viewCtx()}catch(x){}
+ if(!c){const m=t.closest('[data-xzmix]'),b=m&&m.querySelector('b');if(b&&b.textContent.trim())c={t:'mix',name:b.textContent.trim()}}
+ pend={at:Date.now(),ctx:c}},true);
+function setCtx(){if(pOpen&&mobile())return;const p=pend&&Date.now()-pend.at<90000?pend:null;ctx=p?p.ctx:viewCtx();saveCtx()}
+const _pq=playQ;
+playQ=function(){setCtx();return _pq.apply(this,arguments)};
+if(typeof window.xzKeepCur==='function'){const k=window.xzKeepCur;window.xzKeepCur=function(){const r=k.apply(this,arguments);if(r){setCtx();try{paintMeta(cur())}catch(e){}}return r}}
+const _pm=paintMeta;
+paintMeta=function(t){
+ _pm.apply(this,arguments);
+ try{linkArtist(t);const l=document.getElementById('playerSourceLabel');if(l){const n=t&&ctxName(t);if(n&&l.textContent!==n)l.textContent=n;l.setAttribute('role','link');l.tabIndex=0}}catch(e){}};
+function goSource(){
+ const c=ctx;try{if(pOpen)closeP()}catch(e){}
+ try{
+  if(c&&c.t==='album'&&window.XZAlbum&&c.ref)return XZAlbum.open(c.ref);
+  if(c&&c.t==='artist'&&window.XZArtist&&c.key!=null)return XZArtist.open(c.key);
+  if(c&&c.t==='mix')return go('home');
+  view='library';selMode=false;sel.clear();lib.q='';
+  if(c&&c.t==='pl'){const i=PL.findIndex(p=>p.uid===c.uid);if(i>=0){lib.f=null;lib.tab='playlists';plOpen=i;return R(true)}}
+  if(c&&c.t==='auto'&&AUTO[c.k]){lib.f=null;lib.tab='playlists';plOpen=c.k;return R(true)}
+  if(c&&c.t==='grp'&&c.v){plOpen=null;lib.f={k:c.k,v:c.v};return R(true)}
+  plOpen=null;lib.f=null;lib.tab='songs';R(true)
+ }catch(e){console.warn('xz-source',e)}}
+document.addEventListener('click',e=>{const l=e.target.closest&&e.target.closest('#playerSourceLabel');if(!l)return;e.preventDefault();e.stopImmediatePropagation();goSource()},true);
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.id==='playerSourceLabel'){e.preventDefault();goSource()}},true);
+
+/* ---- 3. playlist page: cover, banner, shuffle, and the options (delete included) in the three dots ---- */
+const fmtDur=s=>{s=Math.round(s/60);return s<=0?'':s>=60?Math.floor(s/60)+' hr '+(s%60)+' min':s+' min'};
+const _vPl=vPl;
+vPl=function(){
+ const h=_vPl.apply(this,arguments);
+ if(plOpen==='fv'||typeof h!=='string')return h;
+ const m=h.match(/^<h1>([\s\S]*?)<\/h1><div class="bar">[\s\S]*?<\/div>/);if(!m)return h;
+ let p=null,a;if(AUTO[plOpen])a=AUTO[plOpen][1]();else{p=PL[plOpen];if(!p)return h;a=plEntries(p)}
+ const us=[],seen=new Set();for(const x of a){const u=artUrl(x.id);if(u&&!seen.has(u)){seen.add(u);us.push(u);if(us.length>=4)break}}
+ const main=(p&&p.art)||us[0]||'';
+ let cv;
+ if(p&&p.art)cv='<div class="xzp-cv"><img src="'+H(p.art)+'" alt=""></div>';
+ else if(us.length>=2){const q=[];for(let i=0;i<4;i++)q.push(us[i%us.length]);cv='<div class="xzp-cv m4">'+q.map(u=>'<img src="'+H(u)+'" alt="">').join('')+'</div>'}
+ else if(us.length)cv='<div class="xzp-cv"><img src="'+H(us[0])+'" alt=""></div>';
+ else cv='<div class="xzp-cv" aria-hidden="true">♫</div>';
+ const dur=fmtDur(a.reduce((n,x)=>n+(Number(x.dur)||0),0)),meta=a.length+(a.length===1?' song':' songs')+(dur?' · '+dur:'');
+ const hero='<div class="xzp-hero"><'+(main?'img class="xzp-bg" src="'+H(main)+'" alt=""':'div class="xzp-bg none"')+'><div class="xzp-shade"></div>'
+  +'<div class="xzp-id">'+cv+'<div class="xzp-tx"><h1 class="xzp-t">'+m[1]+'</h1><small class="xzp-m">'+meta+'</small></div></div>'
+  +'<div class="xzp-b"><button class="btn" data-act="plplay">Play</button><button class="btn g js-shuf" data-act="xzShufToggle">Shuffle</button>'
+  +(p?'<button class="xzp-mo" data-act="plmore" aria-label="More options">⋯</button>':'')+'</div></div>';
+ return hero+h.slice(m[0].length)};
+ACT.plmore=function(){const p=PL[plOpen];if(!p)return;
+ sheet('<b>'+H(p.name)+'</b><button data-act="plm_ren">Rename</button><button data-act="plm_cover">Change cover</button>'+(p.art?'<button data-act="plm_nocover">Remove custom cover</button>':'')
+  +'<button data-act="plm_fav">'+(p.fav?'Remove from favourites':'Add to favourites')+'</button><button data-act="plm_del" style="color:#d64545">Delete playlist</button>')};
+ACT.plm_ren=()=>{shx();ACT.renpl()};
+ACT.plm_fav=()=>{shx();ACT.plfav()};
+ACT.plm_del=()=>{shx();ACT.delpl()};
+ACT.plm_nocover=()=>{shx();const p=PL[plOpen];if(p){p.art=null;svPL();R()}};
+ACT.plm_cover=()=>{shx();const f=document.createElement('input');f.type='file';f.accept='image/*';
+ f.onchange=()=>{const file=f.files[0];if(!file)return;const url=URL.createObjectURL(file),img=new Image();
+  img.onload=()=>{const S=640,c=document.createElement('canvas'),r=Math.min(img.width,img.height);c.width=c.height=S;c.getContext('2d').drawImage(img,(img.width-r)/2,(img.height-r)/2,r,r,0,0,S,S);URL.revokeObjectURL(url);
+   const p=PL[plOpen];if(!p)return;p.art=c.toDataURL('image/jpeg',.82);svPL();R();toast('Cover updated')};
+  img.onerror=()=>{URL.revokeObjectURL(url);toast('Couldn’t read that image')};img.src=url};f.click()};
+
+/* ---- 4. one shuffle: the player, playlist, album and artist buttons all flip the same switch ---- */
+const oBP=ACT.xzbPlay,oBS=ACT.xzbShuf,oAP=ACT.xzaPlay,oAS=ACT.xzaShuf,oPP=ACT.plplay;
+ACT.xzShufToggle=function(){ACT.pshuf();try{syncShuf()}catch(e){}toast(shuf?'Shuffle on':'Shuffle off')};
+ACT.xzbShuf=ACT.xzaShuf=ACT.xzShufToggle;
+if(oBP&&oBS)ACT.xzbPlay=function(){return shuf?oBS.apply(this,arguments):oBP.apply(this,arguments)};
+if(oAP&&oAS)ACT.xzaPlay=function(){return shuf?oAS.apply(this,arguments):oAP.apply(this,arguments)};
+if(oPP)ACT.plplay=function(){
+ if(!shuf)return oPP.apply(this,arguments);
+ const a=LS.pl;if(!a||!a.length)return;const ok=a.filter(t=>!t.na);if(!ok.length){toast('None of these songs can play right now');return}
+ const ids=ok.map(t=>t.id);for(let i=ids.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[ids[i],ids[j]]=[ids[j],ids[i]]}playQ(ids,0)};
+let raf=0;const sweep=()=>{raf=0;document.querySelectorAll('[data-act="xzaShuf"],[data-act="xzbShuf"],[data-act="xzShufToggle"]').forEach(b=>b.classList.add('js-shuf'));try{syncShuf()}catch(e){}};
+new MutationObserver(()=>{if(!raf)raf=requestAnimationFrame(sweep)}).observe(document.body,{childList:true,subtree:true});
+
+/* ---- 5. queue open: a swipe that starts on the scrolled player scrolls it instead of closing it ---- */
+document.addEventListener('touchstart',e=>{const pl=document.getElementById('pl');
+ if(pOpen&&pl&&pl.scrollTop>6&&e.target.closest&&e.target.closest('#pl')&&pl.querySelector('#qw .qlist'))e.stopPropagation()},{capture:true,passive:true});
+try{const t=cur();if(t)paintMeta(t);sweep()}catch(e){}
+})();
 </script>
 </body></html>
 
