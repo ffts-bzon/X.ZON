@@ -167,7 +167,27 @@ html body #main #ll.pl-grid .pl-mine .row>svg{display:none}
 @media(min-width:900px){.sortrow .vt{display:none}.sortrow:not(:has(.sort-btn)){display:none}}
 /* home (mobile layout only): no mood chips under the header */
 @media(max-width:759px){html body #main .hq-m,html body #main .xz-quick.hq-m{display:none!important}}
-</style></head><body><div id="xzsplash" role="status" aria-label="Loading"><div style="text-align:center"><div class="b">X<i>.</i>ZON</div><div class="bar"></div></div></div><script id="xz-fetch-shim">
+</style></head><body><div id="xzsplash" role="status" aria-label="Loading"><div style="text-align:center"><div class="b">X<i>.</i>ZON</div><div class="bar"></div></div></div><style id="xk-css">
+.xk{display:block}.xk-rows{display:flex;flex-direction:column;gap:2px;margin:6px 0}
+.xk i{display:block}.xk .xz-skel{border-radius:8px}
+.xk-r{display:flex;align-items:center;gap:14px;padding:7px 4px;min-height:62px}
+.xk-a{width:48px;height:48px;flex:none;border-radius:10px!important}
+.xk-l{flex:1;min-width:0;display:flex;flex-direction:column;gap:9px}
+.xk-t{height:13px}.xk-u{height:10px}
+.xk-hs{display:flex;gap:14px;overflow:hidden;margin:0 -20px;padding:0 20px 4px}
+.xk-tile{width:136px;flex:none;display:flex;flex-direction:column;gap:8px}
+.xk-sq{width:136px;height:136px;border-radius:14px!important}
+.xk-lines{padding:6px 0}
+.xza-sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--tx) 9%,transparent),transparent);animation:xzSkel 1.2s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.xza-sk::after{animation:none}}
+</style>
+<script id="xk-js">
+window.XK=(()=>{const s=(c,st)=>'<i class="xz-skel '+c+'"'+(st?' style="'+st+'"':'')+'></i>',W=['62%','48%','74%','56%','68%'],V=['38%','30%','44%','34%','40%'],wrap=(h,c)=>'<div class="xk '+c+'" role="status" aria-label="Loading">'+h+'</div>',mk=(n,d,f)=>Array.from({length:n||d},(_,i)=>f(i)).join('');
+ return{rows:n=>wrap(mk(n,4,i=>'<div class="xk-r">'+s('xk-a')+'<div class="xk-l">'+s('xk-t','width:'+W[i%5])+s('xk-u','width:'+V[i%5])+'</div></div>'),'xk-rows'),
+  tiles:n=>wrap(mk(n,5,()=>'<div class="xk-tile">'+s('xk-sq')+s('xk-t','width:80%')+s('xk-u','width:55%')+'</div>'),'xk-hs'),
+  lines:n=>wrap(mk(n,4,i=>s('xk-t','width:'+(92-i*13)+'%;margin:12px 0')),'xk-lines')}})();
+</script>
+<script id="xz-fetch-shim">
 /* Some embedded webviews (e.g. in-app previews) pass fetch() options through postMessage, and an AbortSignal can't be cloned there: "The object can not be cloned." Retry once without the signal; the app's own timeouts still apply. */
 (()=>{try{const nf=window.fetch;if(typeof nf!=='function'||nf.__xzShim)return;
 const w=function(input,init){let r;try{r=nf.call(window,input,init)}catch(e){r=Promise.reject(e)}
@@ -1564,7 +1584,7 @@ function cancelLyricsEdit(){lyricEditing=false;$('#lyrics-editor').hidden=true;$
 function saveLyrics(){const t=cur();if(!t)return;const value=$('#lyrics-editor').value;if(value.length>500000){toast('Lyrics are too large (500 KB maximum)');return}t.lyrics=value;LYRIC_CACHE.delete(t.id);svM(t);cancelLyricsEdit();lyricActive=-1;renderLyrics(true);toast('Lyrics saved to this song')}
 let lyricsFound=[];
 function lyricsFallback(t,message){const q=encodeURIComponent([t.title,t.artist].filter(Boolean).join(' ')),sites=[['Genius','https://genius.com/search?q='+q],['Musixmatch','https://www.musixmatch.com/search/'+q],['Lyrics.com','https://www.lyrics.com/serp.php?st='+q+'&qtype=2'],['Google','https://www.google.com/search?q='+q+'+lyrics']];sheet(`<b>Find lyrics</b><p class="mu" style="font-size:13px">${H(message||'No matching lyrics were found in the automatic lyrics search.')} Search other lyric providers below. Choose a result, then import an LRC file or paste the lyrics here.</p>${sites.map(([n,u])=>`<a class="pill" href="${u}" target="_blank" rel="noopener noreferrer" style="display:flex;text-decoration:none;margin:8px 0;justify-content:center">Search ${n} ↗</a>`).join('')}<button class="btn g" data-act="shx" style="width:100%;margin-top:8px">Close</button>`)}
-async function findLyrics(){const t=cur();if(!t){toast('Choose a song first');return}sheet(`<b>Searching for lyrics…</b><p class="mu">Checking LRCLIB for “${H(t.title)}” by ${H(t.artist||'Unknown artist')}.</p><div class="bar"><span class="mu">This only sends the track title and artist, not your audio file or library.</span></div>`);lyricsFound=[];try{const params=new URLSearchParams({track_name:t.title});if(t.artist)params.set('artist_name',t.artist);if(t.album)params.set('album_name',t.album);const response=await fetch('https://lrclib.net/api/search?'+params.toString(),{headers:{'X-User-Agent':'X.ZON v20'}});if(!response.ok)throw new Error(response.status===429?'Lyrics service rate limit reached. Try again shortly.':'Lyrics service returned '+response.status);const data=await response.json();if(!Array.isArray(data))throw new Error('Unexpected response from lyrics service');const norm=v=>String(v||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,' ');const title=norm(t.title),artist=norm(t.artist);lyricsFound=data.filter(x=>x&&(x.syncedLyrics||x.plainLyrics)).sort((a,b)=>{const score=x=>(norm(x.trackName)===title?4:0)+(norm(x.artistName)===artist?4:0)+(t.album&&norm(x.albumName)===norm(t.album)?1:0)+(t.dur&&Math.abs((Number(x.duration)||0)-t.dur)<=3?2:0);return score(b)-score(a)}).slice(0,8);if(!lyricsFound.length){lyricsFallback(t,'LRCLIB did not return lyrics for this track. Try the other providers below.');return}const cards=lyricsFound.map((x,i)=>{const synced=!!x.syncedLyrics,plain=!!x.plainLyrics;return`<div class="card" style="margin:9px 0"><b>${H(x.trackName||t.title)}</b><small style="display:block">${H(x.artistName||'Unknown artist')}${x.albumName?' · '+H(x.albumName):''}${x.duration?' · '+fT(x.duration):''}</small><div class="bar">${synced?`<button class="pill" data-act="lyricsSaveFound" data-index="${i}" data-kind="synced">Save synced lyrics</button><button class="pill" data-act="lyricsDownloadFound" data-index="${i}" data-kind="synced">Download .LRC</button>`:''}${plain?`<button class="pill" data-act="lyricsSaveFound" data-index="${i}" data-kind="plain">Save plain lyrics</button><button class="pill" data-act="lyricsDownloadFound" data-index="${i}" data-kind="plain">Download .TXT</button>`:''}</div></div>`}).join('');sheet(`<b>Lyrics found</b><p class="mu" style="font-size:13px">Choose the matching recording. Nothing is added to your song until you select Save.</p>${cards}<small>Source: LRCLIB · ${lyricsFound.length} match${lyricsFound.length===1?'':'es'}</small><div class="bar"><button class="pill" data-act="lyricsFallback">Other lyric websites</button><button class="btn g" data-act="shx">Close</button></div>`)}catch(e){console.warn('X.ZON lyrics lookup failed:',e);lyricsFallback(t,'Automatic lyrics search is unavailable right now. '+(e.message||'Check your connection, then try other providers.'))}}
+async function findLyrics(){const t=cur();if(!t){toast('Choose a song first');return}sheet(`<b>Searching for lyrics…</b>${XK.lines(4)}<p class="mu">Checking LRCLIB for “${H(t.title)}” by ${H(t.artist||'Unknown artist')}.</p><div class="bar"><span class="mu">This only sends the track title and artist, not your audio file or library.</span></div>`);lyricsFound=[];try{const params=new URLSearchParams({track_name:t.title});if(t.artist)params.set('artist_name',t.artist);if(t.album)params.set('album_name',t.album);const response=await fetch('https://lrclib.net/api/search?'+params.toString(),{headers:{'X-User-Agent':'X.ZON v20'}});if(!response.ok)throw new Error(response.status===429?'Lyrics service rate limit reached. Try again shortly.':'Lyrics service returned '+response.status);const data=await response.json();if(!Array.isArray(data))throw new Error('Unexpected response from lyrics service');const norm=v=>String(v||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,' ');const title=norm(t.title),artist=norm(t.artist);lyricsFound=data.filter(x=>x&&(x.syncedLyrics||x.plainLyrics)).sort((a,b)=>{const score=x=>(norm(x.trackName)===title?4:0)+(norm(x.artistName)===artist?4:0)+(t.album&&norm(x.albumName)===norm(t.album)?1:0)+(t.dur&&Math.abs((Number(x.duration)||0)-t.dur)<=3?2:0);return score(b)-score(a)}).slice(0,8);if(!lyricsFound.length){lyricsFallback(t,'LRCLIB did not return lyrics for this track. Try the other providers below.');return}const cards=lyricsFound.map((x,i)=>{const synced=!!x.syncedLyrics,plain=!!x.plainLyrics;return`<div class="card" style="margin:9px 0"><b>${H(x.trackName||t.title)}</b><small style="display:block">${H(x.artistName||'Unknown artist')}${x.albumName?' · '+H(x.albumName):''}${x.duration?' · '+fT(x.duration):''}</small><div class="bar">${synced?`<button class="pill" data-act="lyricsSaveFound" data-index="${i}" data-kind="synced">Save synced lyrics</button><button class="pill" data-act="lyricsDownloadFound" data-index="${i}" data-kind="synced">Download .LRC</button>`:''}${plain?`<button class="pill" data-act="lyricsSaveFound" data-index="${i}" data-kind="plain">Save plain lyrics</button><button class="pill" data-act="lyricsDownloadFound" data-index="${i}" data-kind="plain">Download .TXT</button>`:''}</div></div>`}).join('');sheet(`<b>Lyrics found</b><p class="mu" style="font-size:13px">Choose the matching recording. Nothing is added to your song until you select Save.</p>${cards}<small>Source: LRCLIB · ${lyricsFound.length} match${lyricsFound.length===1?'':'es'}</small><div class="bar"><button class="pill" data-act="lyricsFallback">Other lyric websites</button><button class="btn g" data-act="shx">Close</button></div>`)}catch(e){console.warn('X.ZON lyrics lookup failed:',e);lyricsFallback(t,'Automatic lyrics search is unavailable right now. '+(e.message||'Check your connection, then try other providers.'))}}
 function lyricsValue(index,kind){const x=lyricsFound[Number(index)];if(!x)return null;return kind==='synced'?x.syncedLyrics:x.plainLyrics}
 function saveFoundLyrics(e){const t=cur(),value=lyricsValue(e.dataset.index,e.dataset.kind);if(!t||!value){toast('That lyrics result is no longer available');return}t.lyrics=value;LYRIC_CACHE.delete(t.id);svM(t);lyricActive=-1;const p=$('#lyrics-panel');if(p){p.hidden=false;$('#lyrics-toggle')?.classList.add('on');$('#lyrics-toggle')?.setAttribute('aria-expanded','true');renderLyrics(true)}shx();toast('Lyrics saved to this song')}
 function downloadFoundLyrics(e){const x=lyricsFound[Number(e.dataset.index)],value=lyricsValue(e.dataset.index,e.dataset.kind);if(!x||!value){toast('That lyrics result is no longer available');return}const synced=e.dataset.kind==='synced',blob=new Blob([value],{type:synced?'text/plain;charset=utf-8':'text/plain;charset=utf-8'}),u=URL.createObjectURL(blob),a=document.createElement('a'),base=(x.trackName||'lyrics')+' - '+(x.artistName||'unknown artist');a.href=u;a.download=base.replace(/[\\/:*?"<>|]+/g,'_')+(synced?'.lrc':'.txt');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)}
@@ -2122,7 +2142,7 @@ const olRow=r=>{const t=resultToTrack(r);delete t.ext.rank;const art=t.ext&&t.ex
  const on=cur()&&trackKey(cur())===r.key?' on':'';
  return`<div class="row ol-row${on}" data-key="${H(r.key)}"><div class="art" style="${tint(t)}">♫${art}</div><div class="rm" data-act="olPlay" role="button" tabindex="0" aria-label="Play ${H(t.title)}"><b>${H(t.title)}</b><small>${H(sub||'Unknown artist')}</small></div><span class="nb"><i></i><i></i><i></i></span>${dlOlSlot(t)}<span class="ol-badge">${H(r.srcLabel)}</span></div>`};
 function olPaint(kind,out){const el=$('#ol');if(!el)return;const q=OL.q,head='<h3 class="sec">Online results</h3>',providerLine=[SRC.AUDIUS,SRC.JAMENDO].map(s=>{const st=out&&out.sources&&out.sources[s];return H(SRC_INFO[s].label)+': '+(st?st.count+' · '+H(st.status)+(st.error?' — '+H(st.error):''):'not checked')}).join(' | ');
- if(kind==='loading'){el.innerHTML=head+'<p class="mu ol-msg" role="status">Searching music sources<span class="ol-dots"></span></p>';return}
+ if(kind==='loading'){el.innerHTML=head+XK.rows(4);return}
  const st=out&&out.sources&&(out.sources[SRC.AUDIUS]&&out.sources[SRC.AUDIUS].error?out.sources[SRC.AUDIUS]:out.sources[SRC.JAMENDO]),why=st&&st.error?st.error:(out&&out.message)||'Search failed';
  if(out.state==='results'||out.state==='partial'){const a=olList(out);
   el.innerHTML=head+`<div aria-label="Online music results">${a.map(olRow).join('')}</div><small class="ol-credit">${a.length} result${a.length===1?'':'s'} · ${[...new Set(a.map(x=>x.srcLabel))].join(' + ')}</small><small class="ol-credit" style="display:block;margin-top:5px">${providerLine}</small>`;return}
@@ -3086,10 +3106,10 @@ const _mf=morphFinish;morphFinish=function(){clearGhosts();return _mf.apply(this
  const esc=H;
  function rplNormTrack(x,i){const raw=audiusToRaw(x,i);if(!raw)return null;const r=makeResult(raw,SRC.AUDIUS,false);if(!r)return null;r.score=scoreResult(r,RPL.query);return r}
  function rplRender(){const el=$('#ll');if(!el||lib.tab!=='playlists')return;
-  if(RPL.detail){const d=RPL.detail,ts=RPL.tracks;el.innerHTML=`<div class="card" style="display:flex;gap:12px;align-items:center"><button class="ib" data-act="rplBack" aria-label="Back to playlist search">←</button>${d.art?`<img src="${esc(d.art)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:92px;height:92px;object-fit:cover;border-radius:14px">`:`<div class="art" style="width:92px;height:92px;flex:none">♫</div>`}<div class="rm"><b>${esc(d.name)}</b><small>${esc(d.creator||'Audius playlist')} · ${d.count||ts.length} tracks</small></div></div><div class="bar"><button class="btn" data-act="rplPlayAll" ${ts.length?'':'disabled'}>Play playlist</button><a class="chip" href="${esc(d.url||'https://audius.co')}" target="_blank" rel="noopener noreferrer">Open source ↗</a></div>${RPL.busyTracks?'<p class="mu">Loading playlist tracks…</p>':RPL.error?`<p class="mu">${esc(RPL.error)}</p><button class="btn g" data-act="rplRetryTracks">Retry</button>`:ts.length?ts.map((r,i)=>`<div class="row" data-rplkey="${esc(r.key)}"><div class="art" style="${tint(resultToTrack(r))}">${r.art?`<img src="${esc(r.art)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;border-radius:12px">`:'♫'}</div><div class="rm" data-act="rplPlay" data-i="${i}" role="button" tabindex="0"><b>${esc(r.title)}</b><small>${esc([r.artist,r.dur?fT(r.dur):''].filter(Boolean).join(' · '))}</small></div><span class="ol-badge">Audius</span></div>`).join(''):'<p class="mu">This playlist has no playable tracks.</p>'}`;return}
+  if(RPL.detail){const d=RPL.detail,ts=RPL.tracks;el.innerHTML=`<div class="card" style="display:flex;gap:12px;align-items:center"><button class="ib" data-act="rplBack" aria-label="Back to playlist search">←</button>${d.art?`<img src="${esc(d.art)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:92px;height:92px;object-fit:cover;border-radius:14px">`:`<div class="art" style="width:92px;height:92px;flex:none">♫</div>`}<div class="rm"><b>${esc(d.name)}</b><small>${esc(d.creator||'Audius playlist')} · ${d.count||ts.length} tracks</small></div></div><div class="bar"><button class="btn" data-act="rplPlayAll" ${ts.length?'':'disabled'}>Play playlist</button><a class="chip" href="${esc(d.url||'https://audius.co')}" target="_blank" rel="noopener noreferrer">Open source ↗</a></div>${RPL.busyTracks?XK.rows(6):RPL.error?`<p class="mu">${esc(RPL.error)}</p><button class="btn g" data-act="rplRetryTracks">Retry</button>`:ts.length?ts.map((r,i)=>`<div class="row" data-rplkey="${esc(r.key)}"><div class="art" style="${tint(resultToTrack(r))}">${r.art?`<img src="${esc(r.art)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;border-radius:12px">`:'♫'}</div><div class="rm" data-act="rplPlay" data-i="${i}" role="button" tabindex="0"><b>${esc(r.title)}</b><small>${esc([r.artist,r.dur?fT(r.dur):''].filter(Boolean).join(' · '))}</small></div><span class="ol-badge">Audius</span></div>`).join(''):'<p class="mu">This playlist has no playable tracks.</p>'}`;return}
   const local=plList();const q=normalizeQuery(lib.q);const onlineHead=`<section style="margin-top:18px"><h3 class="sec">Public playlists</h3><small class="mu">Search public playlists on Audius. Open a playlist to view tracks and play them through X.ZON.</small></section>`;
   const cards=RPL.results.map(x=>`<div class="row rpl-card" role="button" tabindex="0" data-act="rplOpen" data-id="${esc(x.id)}"><div class="art playlist-art">${x.art?`<img src="${esc(x.art)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;border-radius:12px">`:'♫'}</div><div class="rm"><b>${esc(x.name)}</b><small>${esc(x.creator||'Audius')} · ${x.count||'Track count unavailable'}</small></div><span class="ol-badge">Audius</span></div>`).join('');
-  el.innerHTML=local+((q.length>=2||RPL.busy||RPL.error)?onlineHead:'')+(RPL.busy?'<p class="mu" role="status">Searching public playlists…</p>':RPL.error?`<p class="mu">${esc(RPL.error)}</p><button class="btn g" data-act="rplRetry">Try again</button>`:q.length>=2?(cards||'<p class="mu">No public playlists found.</p>'):'<p class="mu pl-hint">Search above to find public playlists from Audius.</p>');
+  el.innerHTML=local+((q.length>=2||RPL.busy||RPL.error)?onlineHead:'')+(RPL.busy?XK.rows(4):RPL.error?`<p class="mu">${esc(RPL.error)}</p><button class="btn g" data-act="rplRetry">Try again</button>`:q.length>=2?(cards||'<p class="mu">No public playlists found.</p>'):'<p class="mu pl-hint">Search above to find public playlists from Audius.</p>');
  }
  async function rplSearch(q){const query=normalizeQuery(q);RPL.query=query;const tok=++RPL.token;RPL.results=[];RPL.error='';if(query.length<2){RPL.busy=false;rplRender();return}RPL.busy=true;rplRender();try{const u=new URL(api+'/playlists/search');u.searchParams.set('query',query);u.searchParams.set('limit','20');u.searchParams.set('app_name',AUDIUS_CFG.appName);const c=new AbortController(),timer=setTimeout(()=>c.abort(),AUDIUS_CFG.timeoutMs);let res;try{res=await fetch(u.toString(),{signal:c.signal,headers:{Accept:'application/json'}})}finally{clearTimeout(timer)}if(!res.ok)throw new Error(res.status===429?'Audius playlist search is busy. Try again shortly.':'Audius playlist search returned '+res.status);const j=await res.json();if(!j||!Array.isArray(j.data))throw new Error('Audius returned an unexpected playlist response');RPL.results=j.data.filter(x=>x&&x.id!=null&&x.playlist_name).map(x=>({id:String(x.id),name:normText(x.playlist_name),creator:normText(x.user&&x.user.name)||normText(x.user&&x.user.handle),count:Number(x.track_count)||Number(x.playlist_contents&&x.playlist_contents.length)||0,art:httpsOnly(plArt(x)),url:httpsOnly(x.permalink),pop:(Number(x.favorite_count)||0)+(Number(x.repost_count)||0),album:x.is_album===true})).filter(x=>x.name&&!x.album&&x.count>=3).sort((a,b)=>b.pop-a.pop).slice(0,20)}catch(e){RPL.error=e&&e.name==='AbortError'?'Playlist search timed out. Try again.':String(e&&e.message||'Could not search public playlists')}finally{if(tok===RPL.token){RPL.busy=false;rplRender()}}}
  async function rplLoadTracks(){const d=RPL.detail;if(!d)return;RPL.busyTracks=true;RPL.error='';rplRender();try{const u=new URL(api+'/playlists/'+encodeURIComponent(d.id)+'/tracks');u.searchParams.set('limit','100');u.searchParams.set('app_name',AUDIUS_CFG.appName);const c=new AbortController(),timer=setTimeout(()=>c.abort(),AUDIUS_CFG.timeoutMs);let res;try{res=await fetch(u.toString(),{signal:c.signal,headers:{Accept:'application/json'}})}finally{clearTimeout(timer)}if(!res.ok)throw new Error(res.status===429?'Audius is busy. Try again shortly.':'Could not load playlist tracks ('+res.status+')');const j=await res.json();const arr=Array.isArray(j.data)?j.data:[];RPL.tracks=arr.map(rplNormTrack).filter(Boolean);if(!RPL.tracks.length)RPL.error='No playable tracks were returned for this playlist.'}catch(e){RPL.error=e&&e.name==='AbortError'?'Playlist loading timed out.':String(e&&e.message||'Could not load playlist')}finally{RPL.busyTracks=false;rplRender()}}
@@ -3115,7 +3135,7 @@ const _mf=morphFinish;morphFinish=function(){clearGhosts();return _mf.apply(this
  const safeText=v=>typeof H==='function'?H(String(v==null?'':v)):String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function xzArt(t){const u=t&&t.ext&&t.ext.art;return u&&/^https:\/\//i.test(u)?`<img src="${safeText(u)}" alt="" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;border-radius:12px">`:'♫'}
  function xzRender(){const el=document.getElementById('xz-audius-discovery');if(!el)return;
-  if(XZAD.busy&&!XZAD.tracks.length){el.innerHTML='<p class="mu" role="status">Loading live tracks from Audius…</p>';return}
+  if(XZAD.busy&&!XZAD.tracks.length){el.innerHTML=XK.tiles(5);return}
   if(XZAD.error&&!XZAD.tracks.length){el.innerHTML=`<p class="mu">${safeText(XZAD.error)}</p><button class="btn g" data-act="xzAudiusRetry">Retry</button>`;return}
   if(!XZAD.tracks.length){el.innerHTML='<p class="mu">No trending tracks available right now.</p>';return}
   el.innerHTML=`<div class="bar" style="justify-content:space-between;margin:4px 0 10px"><small class="mu">Live catalog · Audius</small><button class="btn g" data-act="xzAudiusPlayAll">Play all</button></div><div class="hs">${XZAD.tracks.map((t,i)=>`<div class="tile" role="button" tabindex="0" data-act="xzAudiusPlay" data-i="${i}" aria-label="Play ${safeText(t.title)}"><div class="art" style="${typeof tint==='function'?tint(t):''}">${xzArt(t)}</div><b>${safeText(t.title)}</b><small>${safeText(t.artist||'Unknown artist')}</small><small class="mu">Audius · Trending</small></div>`).join('')}</div>`;
@@ -3133,7 +3153,7 @@ const _mf=morphFinish;morphFinish=function(){clearGhosts();return _mf.apply(this
  function playAt(i){const t=XZAD.tracks[Number(i)];if(!t)return;const ids=XZAD.tracks.map(x=>{T.set(x.id,x);return x.id});playQ(ids,Math.max(0,ids.indexOf(t.id)))}
  function playAll(){const a=XZAD.tracks;if(!a.length)return;const ids=a.map(t=>{T.set(t.id,t);return t.id});playQ(ids,0)}
  window.__XZ_HOME_SRC.trend=()=>XZAD.tracks;
- if(typeof vHome==='function'){const oldHome=vHome;vHome=function(){return oldHome()+'<h2 class="home-section-title">Trending this week</h2><div id="xz-audius-discovery" aria-live="polite"><p class="mu">Loading live tracks from Audius…</p></div>'}}
+ if(typeof vHome==='function'){const oldHome=vHome;vHome=function(){return oldHome()+'<h2 class="home-section-title">Trending this week</h2><div id="xz-audius-discovery" aria-live="polite">'+XK.tiles(5)+'</div>'}}
  if(typeof ACT==='object'){
   ACT.xzAudiusPlay=e=>playAt(e.dataset.i);
   ACT.xzAudiusPlayAll=()=>playAll();
@@ -3150,11 +3170,11 @@ const _mf=morphFinish;morphFinish=function(){clearGhosts();return _mf.apply(this
  const XZNEW={tracks:[],busy:false,error:'',loadedAt:0,lastTry:0,timeoutMs:9000,cacheMs:1200000,errorCacheMs:120000,controller:null};
  const esc=v=>typeof H==='function'?H(String(v==null?'':v)):String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const art=t=>{const u=t&&t.ext&&t.ext.art;return u&&/^https:\/\//i.test(u)?`<img src="${esc(u)}" alt="" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;border-radius:12px">`:'♫'};
- function render(){const el=document.getElementById('xz-audius-latest');if(!el)return;if(XZNEW.busy&&!XZNEW.tracks.length){el.innerHTML='<p class="mu" role="status">Loading recent Audius tracks…</p>';return}if(XZNEW.error&&!XZNEW.tracks.length){el.innerHTML=`<p class="mu">${esc(XZNEW.error)}</p><button class="btn g" data-act="xzLatestRetry">Retry</button>`;return}if(!XZNEW.tracks.length){el.innerHTML='<p class="mu">No recent tracks available.</p>';return}el.innerHTML=`<div class="bar" style="justify-content:space-between;margin:4px 0 10px"><small class="mu">Recently added · Audius</small><button class="btn g" data-act="xzLatestPlayAll">Play all</button></div><div class="hs">${XZNEW.tracks.map((t,i)=>`<div class="tile" role="button" tabindex="0" data-act="xzLatestPlay" data-i="${i}" aria-label="Play ${esc(t.title)}"><div class="art" style="${typeof tint==='function'?tint(t):''}">${art(t)}</div><b>${esc(t.title)}</b><small>${esc(t.artist||'Unknown artist')}</small><small class="mu">Audius · Recent</small></div>`).join('')}</div>`}
+ function render(){const el=document.getElementById('xz-audius-latest');if(!el)return;if(XZNEW.busy&&!XZNEW.tracks.length){el.innerHTML=XK.tiles(5);return}if(XZNEW.error&&!XZNEW.tracks.length){el.innerHTML=`<p class="mu">${esc(XZNEW.error)}</p><button class="btn g" data-act="xzLatestRetry">Retry</button>`;return}if(!XZNEW.tracks.length){el.innerHTML='<p class="mu">No recent tracks available.</p>';return}el.innerHTML=`<div class="bar" style="justify-content:space-between;margin:4px 0 10px"><small class="mu">Recently added · Audius</small><button class="btn g" data-act="xzLatestPlayAll">Play all</button></div><div class="hs">${XZNEW.tracks.map((t,i)=>`<div class="tile" role="button" tabindex="0" data-act="xzLatestPlay" data-i="${i}" aria-label="Play ${esc(t.title)}"><div class="art" style="${typeof tint==='function'?tint(t):''}">${art(t)}</div><b>${esc(t.title)}</b><small>${esc(t.artist||'Unknown artist')}</small><small class="mu">Audius · Recent</small></div>`).join('')}</div>`}
  async function load(force){if(XZNEW.busy)return;if(!force&&XZNEW.tracks.length&&Date.now()-XZNEW.loadedAt<XZNEW.cacheMs){render();return}if(!force&&XZNEW.error&&Date.now()-XZNEW.lastTry<XZNEW.errorCacheMs){render();return}XZNEW.busy=true;XZNEW.error='';XZNEW.lastTry=Date.now();XZNEW.controller=new AbortController();render();let timer=0;try{const u=new URL(AUDIUS_CFG.base+'/tracks/latest');u.searchParams.set('limit','30');u.searchParams.set('app_name',AUDIUS_CFG.appName);const r=await Promise.race([fetch(u.toString(),{signal:XZNEW.controller.signal,headers:{Accept:'application/json'}}),new Promise((_,reject)=>{timer=setTimeout(()=>{XZNEW.controller&&XZNEW.controller.abort();reject(new Error('Latest Audius feed timed out'))},XZNEW.timeoutMs)})]);if(!r.ok)throw new Error(r.status===429?'Audius rate limit reached':'Audius latest feed failed ('+r.status+')');const j=await r.json();if(!j||!Array.isArray(j.data))throw new Error('Malformed Audius latest response');const tracks=j.data.map((x,i)=>{const raw=audiusToRaw(x,i);if(!raw)return null;const rr=makeResult(raw,SRC.AUDIUS,false);return rr?resultToTrack(rr):null}).filter(t=>t&&t.id&&t.title&&t.ext);const seen=new Set();XZNEW.tracks=tracks.filter(t=>!seen.has(t.id)&&!(Array.isArray(window.__XZON_TREND_IDS)&&window.__XZON_TREND_IDS.includes(t.id))&&seen.add(t.id)).slice(0,18);XZNEW.tracks.forEach(t=>{t.ext.temp=1;T.set(t.id,t);if(t.ext.art)ART.set(t.id,t.ext.art)});XZNEW.loadedAt=Date.now()}catch(e){XZNEW.error=e&&e.message?e.message:'Audius recent tracks unavailable'}finally{clearTimeout(timer);XZNEW.busy=false;XZNEW.controller=null;if(view==='home'){render();try{xzWarmHome()}catch(e){}}}}
  function play(i){const t=XZNEW.tracks[Number(i)];if(t){const ids=XZNEW.tracks.map(x=>{T.set(x.id,x);return x.id});playQ(ids,Math.max(0,ids.indexOf(t.id)))}}function playAll(){const ids=XZNEW.tracks.map(t=>{T.set(t.id,t);return t.id});if(ids.length)playQ(ids,0)}
  window.__XZ_HOME_SRC=window.__XZ_HOME_SRC||{};window.__XZ_HOME_SRC.latest=()=>XZNEW.tracks;
- if(typeof vHome==='function'){const prior=vHome;vHome=function(){return prior()+'<h2 class="home-section-title">New on Audius</h2><div id="xz-audius-latest" aria-live="polite"><p class="mu">Loading recent tracks…</p></div>'}}
+ if(typeof vHome==='function'){const prior=vHome;vHome=function(){return prior()+'<h2 class="home-section-title">New on Audius</h2><div id="xz-audius-latest" aria-live="polite">'+XK.tiles(5)+'</div>'}}
  if(typeof ACT==='object'){ACT.xzLatestPlay=e=>play(e.dataset.i);ACT.xzLatestPlayAll=()=>playAll();ACT.xzLatestRetry=()=>load(true)}
  if(typeof R==='function'){const prior=R;R=function(a){prior(a);if(view==='home'){render();if(!XZNEW.tracks.length&&!XZNEW.busy)load(false)}}}
  if(view==='home')R(true);
@@ -3952,7 +3972,7 @@ sched();
   finally{if(tok===RT.tok){RT.busy=false;radioPaint()}}}
  function radioPaint(){if(lib.tab!=='radio')return;const el=$('#ll');if(!el)return;const q=normalizeQuery(lib.q);
   const langs=['All',...LANGS.map(x=>x[0])].map(n=>`<button class="chip ${(n==='All'&&!RT.lang)||RT.lang===n?'on':''}" data-act="radioLang" data-l="${n==='All'?'':H(n)}">${H(n)}</button>`).join(''),tags=['Top','Pop','Hip-hop','Lo-fi','Jazz','Chill','Rock','Classical','News'].map(n=>`<button class="chip ${(n==='Top'&&!q)||q.toLowerCase()===n.toLowerCase()?'on':''}" data-act="radioTag" data-q="${n==='Top'?'':H(n)}">${n}</button>`).join('');
-  let body;if(RT.busy&&!RT.items.length)body='<p class="mu" role="status">Finding live stations…</p>';
+  let body;if(RT.busy&&!RT.items.length)body=XK.rows(6);
   else if(RT.err&&!RT.items.length)body=`<p class="mu" role="alert">${H(RT.err)}</p><button class="btn g" data-act="radioRetry">Try again</button>`;
   else if(!RT.items.length)body=`<p class="mu">No live stations${q?' for “'+H(q)+'”':''} that can play inside X.ZON. Try another language, a genre or a station name.</p>`;
   else body=RT.items.map((r,i)=>`<div class="row" role="button" tabindex="0" data-act="radioPlay" data-i="${i}" aria-label="Play ${H(r.title)} live"><div class="art xz-ini" style="${tint({id:'',album:r.title,artist:'',title:''})}">${H((String(r.title||'').replace(/^SomaFM\s*·\s*/i,'').match(/[\p{L}\p{N}]+/gu)||['♫']).slice(0,2).map(w=>w[0]).join('').toUpperCase())}${r.art?`<img src="${H(r.art)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="ol-img" onerror="this.remove()">`:''}</div><div class="rm"><b>${H(r.title)}</b><small>${H(r.sub||'Live radio')}</small></div><span class="xz-live-tag"><i class="xz-dot"></i>Live</span></div>`).join('');
@@ -5355,7 +5375,7 @@ function paint(){
  t.innerHTML=top?`<button class="xzs-chip" data-xzs="back">‹ Back</button><b style="align-self:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(top.title)}</b>`:tabs();
  let h='';
  if(!X.url)h+='<p class="xzs-note">No library server is set up yet, so “Get” is unavailable. Open Settings → Sources and keys → Library server.</p>';
- if(C.busy)h+='<p class="xzs-note" role="status">Searching…</p>';
+ if(C.busy)h+=XK.rows(3);
  else if(C.err)h+=`<p class="xzs-note" role="alert">${esc(C.err)}</p>`;
  else if(C.hint)h+=`<p class="xzs-note">${esc(C.hint)}</p>`;
  else if(C.items.length&&C.prov)h+=`<p class="xzs-note">Results from <span class="xzs-src">${PLAB[C.prov]}</span></p>`;
@@ -5567,7 +5587,8 @@ function build(){raf=0;const pg=document.querySelector('#main .st-page');if(!pg)
   if(nb)c.appendChild(el('b',null,nb.textContent));if(ns)c.appendChild(el('small',null,ns.textContent));ring.appendChild(c);row.appendChild(ring)}
  const sum=el('div','stm-sum');sum.appendChild(el('span','st-kick','You listened for'));
  const big=hero&&hero.querySelector('.st-big');let tot='';try{tot=big?fD(+big.dataset.v||0):''}catch(e){tot=big?big.textContent:''}
- sum.appendChild(el('div','st-big',tot));
+ {const b=el('div','st-big',tot),v=big?+big.dataset.v||0:0;sum.appendChild(b);const rm=typeof reducedMotion==='function'&&reducedMotion(),lt=typeof LITE!=='undefined'&&LITE;
+  if(!rm&&!lt&&v>0){const t0=performance.now()+120;b.textContent=fD(0);const step=now=>{const u=Math.max(0,Math.min(1,(now-t0)/900)),e=1-Math.pow(1-u,3);b.textContent=fD(v*e);if(u<1&&b.isConnected)requestAnimationFrame(step);else b.textContent=fD(v)};requestAnimationFrame(step)}}
  const chips=el('div','stm-chips');
  const dl=hero&&hero.querySelector('.st-delta');if(dl)chips.appendChild(strip(dl.cloneNode(true)));
  /* current streak, read from the Streak tile */
@@ -6475,8 +6496,8 @@ function likedArtists(){const m=mine(),out=new Map();let fl=[];try{fl=window.XZF
  T.forEach(t=>{if(t&&t.fav&&t.artist){const a=get(t.artist);if(a)a.fav++}});
  return[...out.values()].sort((a,b)=>b.fol-a.fol||b.fav-a.fav||b.last-a.last)}
 function home(){if(view!=='home'||q('#xzh'))return;const h1=q('#main .home-hero')||q('#main .xz-quick')||q('#main h1');if(!h1)return;
- const l=likedArtists().slice(0,14);if(!l.length)return;
- const d=document.createElement('div');d.id='xzh';d.innerHTML=strip('Your artists',l);h1.after(d);fill()}
+ const al=likedArtists(),fv=al.filter(a=>a.fol||a.fav),l=(fv.length?fv:al).slice(0,14);if(!l.length)return;
+ const d=document.createElement('div');d.id='xzh';d.innerHTML=strip('Favourite artists',l);const box=q('#main>div:not(.hd)');if(box)box.prepend(d);else h1.after(d);fill()}
 
 /* ---- search: artists above the songs ---- */
 let timer=0,seq=0;
@@ -7326,7 +7347,7 @@ const ICON={pin:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" str
 let sw=null,sup=0;
 const kindOf=row=>{if(!row||(typeof selMode!=='undefined'&&selMode))return null;if(typeof view==='undefined'||view!=='library')return null;
  if(row.dataset.pk&&row.parentElement&&row.parentElement.id==='ll'&&!row.parentElement.classList.contains('ll-grid'))return'pin';
- if(row.dataset.l==='pl'&&row.dataset.id&&typeof plOpen==='number'&&PL[plOpen]&&row.closest('#main'))return'rm';return null};
+ if(row.dataset.l==='pl'&&row.dataset.id&&((typeof plOpen==='number'&&PL[plOpen])||plOpen==='fv')&&row.closest('#main'))return'rm';return null};
 document.addEventListener('click',e=>{if(Date.now()<sup&&e.target.closest&&e.target.closest('.row')){e.preventDefault();e.stopPropagation()}},true);
 document.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;if(e.target.closest('button,input,a,[data-act="more"]'))return;
  const row=e.target.closest&&e.target.closest('.row'),k=kindOf(row);if(!k)return;
@@ -7353,9 +7374,180 @@ function end(e){if(!sw||e.pointerId!==sw.id)return;const s=sw;sw=null;if(!s.on)r
  if(!act){back();setTimeout(()=>unwrap(s),fast?120:520);return}
  const out=-(s.w+20),id=s.row.dataset.id;s.fg.style.transition='transform '+(fast?.1:.2)+'s ease-in';s.fg.style.transform='translate3d('+out+'px,0,0)';s.bg.style.width=s.w+'px';s.bg.style.opacity='1';
  setTimeout(()=>{const h=s.row.offsetHeight;s.row.style.height=h+'px';s.row.style.minHeight='0';void s.row.offsetHeight;s.row.style.transition='height '+(fast?.08:.18)+'s ease,opacity '+(fast?.08:.18)+'s,margin '+(fast?.08:.18)+'s';s.row.style.height='0';s.row.style.opacity='0';s.row.style.marginTop='0';s.row.style.marginBottom='0';s.row.style.padding='0';
-  setTimeout(()=>{try{ACT.rmpl(null,id)}catch(x){try{R()}catch(y){}}try{toast('Removed from playlist')}catch(x){}},fast?90:190)},fast?100:200)}
+  setTimeout(()=>{if(plOpen==='fv'){try{const t=T.get(id);if(t&&t.fav)toggleFav(id);R()}catch(x){try{R()}catch(y){}}try{toast('Removed from liked songs')}catch(x){}}else{try{ACT.rmpl(null,id)}catch(x){try{R()}catch(y){}}try{toast('Removed from playlist')}catch(x){}}},fast?90:190)},fast?100:200)}
 document.addEventListener('pointerup',end,true);document.addEventListener('pointercancel',end,true);
 }catch(err){console.warn('X.ZON swipe',err)}})();
+</script>
+
+<!-- v202: Spotify-style search screen, opened ONLY by the search icon on the Home top bar. Library / artist / playlist searches are untouched. -->
+<style id="sx-css">
+#sq::-webkit-search-cancel-button,#sq::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
+#sx{min-height:60vh;padding-bottom:12px}
+#sx .sx-sec{display:flex;align-items:center;justify-content:space-between;margin:22px 0 6px}
+#sx .sx-sec h2{margin:0;font-size:20px}
+#sx .sx-more{background:none;border:0;color:var(--mu);font-size:13px;font-weight:650;padding:6px 4px}
+html body #sx .row .art.rnd{border-radius:50%!important}
+#sx .sx-h{touch-action:pan-y}
+#sx .sx-ib{color:var(--mu)}
+.sx-top{display:flex;flex-direction:column;gap:6px;position:relative;padding:18px;margin-top:6px;background:var(--sf);border:1px solid var(--ln);cursor:pointer}
+html body .sx-top{border-radius:20px!important}
+html body #sx .art.top{width:92px;height:92px;border-radius:14px!important;margin-bottom:8px;font-size:34px}
+html body #sx .art.top.rnd{border-radius:50%!important}
+.sx-tt{font-size:26px;font-weight:800;letter-spacing:-.03em;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sx-ts{display:flex;align-items:center;gap:8px;color:var(--mu);font-size:13px;min-width:0}
+.sx-ts span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sx-pill{background:var(--ln);color:var(--tx);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:650;flex:none}
+.sx-play{position:absolute;right:16px;bottom:16px;width:48px;height:48px;border:0;border-radius:50%;background:var(--ac);color:#fff;display:grid;place-items:center;box-shadow:0 6px 16px color-mix(in srgb,var(--ac) 35%,transparent)}
+.sx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(min-width:620px){.sx-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:960px){.sx-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+html body .sx-tile{position:relative;overflow:hidden;border:0;border-radius:14px!important;min-height:96px;padding:12px 14px;text-align:left;color:#fff;font-weight:800;font-size:16px;letter-spacing:-.02em;background:hsl(var(--h) 52% 40%);transition:transform .15s}
+.sx-tile:active{transform:scale(.97)}
+.sx-tile::after{content:'\266B';position:absolute;right:-4px;bottom:-8px;font-size:60px;transform:rotate(22deg);opacity:.3}
+.sx-none{text-align:center;padding:56px 20px}
+.sx-none b{display:block;font-size:18px;margin-bottom:6px}
+.sx-sk{height:62px;border-radius:14px;background:var(--ln);margin:8px 0;animation:sxp 1.1s ease-in-out infinite alternate}
+@keyframes sxp{from{opacity:.45}to{opacity:.9}}
+.sx-clr{display:block;margin:14px auto 0}
+html body #sx .art.big{width:120px;height:120px;border-radius:16px!important;font-size:40px}
+.sx-pd{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;margin:8px 0 12px}
+.sx-pd h2{margin:6px 0 0}
+@media(prefers-reduced-motion:reduce){.sx-sk{animation:none}}
+html body #main[data-view="home"]>.hd [data-act="add"]{display:none!important}
+</style>
+<script id="sx-js">
+(()=>{try{
+if(typeof ACT!=='object'||typeof renderViewNow!=='function'||typeof createSearchSession!=='function')return;
+const $q=s=>document.querySelector(s),reduced=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}};
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cssUrl=u=>/^https?:/i.test(u||'')?String(u).replace(/['"()\s]/g,c=>'%'+c.charCodeAt(0).toString(16)):'';
+const hue=s=>{let h=0;for(const c of String(s||''))h=(h*31+c.charCodeAt(0))%360;return h};
+const nk=s=>{try{return window.XZMeta&&XZMeta.norm?XZMeta.norm(s):String(s||'').toLowerCase().trim()}catch(e){return String(s||'').toLowerCase().trim()}};
+const SVG=(p,s)=>'<svg viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const I={s:'<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',pl:'<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>'};
+const GEN=[['Pop','pop music',330],['Hip-Hop','hip hop',28],['R&B','r&b',265],['Rock','rock music',8],['Indie','indie music',160],['Electronic','electronic music',200],['Dance','dance music',300],['Jazz','jazz',35],['Classical','classical music',215],['Lo-fi','lofi',140],['Afrobeats','afrobeats',95],['K-pop','k-pop',340],['Latin','latin music',15],['Country','country music',48],['Chill','chill relaxing music',185],['Focus','focus instrumental music',230],['Workout','workout music',350],['Party','party music',285],['Sleep','sleep music',245],['Soundtracks','movie soundtracks',120]];
+const FL=[['songs','Songs'],['artists','Artists'],['albums','Albums'],['playlists','Playlists'],['genres','Genres']];
+const SX={q:'',f:'all',sc:0,tok:0,loading:false,fx:0,focus:0,t:0,res:{artists:[],albums:[],playlists:[]},songs:[],pl:null};
+const SXS=createSearchSession(),HK='xzon.searchHist.v1';
+let HIST=[];try{HIST=JSON.parse(localStorage.getItem(HK)||'[]');if(!Array.isArray(HIST))HIST=[]}catch(e){HIST=[]}
+const saveH=()=>{try{localStorage.setItem(HK,JSON.stringify(HIST))}catch(e){}};
+const hkey=h=>h.k+':'+nk(h.id||h.t||h.name||h.title);
+const addH=h=>{const k=hkey(h);HIST=[h].concat(HIST.filter(x=>hkey(x)!==k)).slice(0,30);saveH()};
+/* ---------- network (iTunes / Deezer need JSONP in some browsers; Audius allows CORS) ---------- */
+function jsonp(url){return new Promise((res,rej)=>{const cb='__sx'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),s=document.createElement('script');let done=0,t;const end=(f,v)=>{if(done)return;done=1;clearTimeout(t);s.remove();try{delete window[cb]}catch(e){window[cb]=undefined}f(v)};window[cb]=d=>end(res,d);s.onerror=()=>end(rej,new Error('net'));t=setTimeout(()=>end(rej,new Error('timeout')),7000);s.src=url+(url.indexOf('?')>0?'&':'?')+(url.indexOf('deezer')>0?'output=jsonp&callback=':'callback=')+cb;document.head.appendChild(s)})}
+async function J(u,mode){if(mode==='jp')return jsonp(u);try{const r=await fetch(u,{headers:{Accept:'application/json'}});if(r.ok)return await r.json()}catch(e){}if(mode==='cors')return null;return jsonp(u)}
+const AUD=()=>({b:(typeof AUDIUS_CFG!=='undefined'&&AUDIUS_CFG.base)||'https://api.audius.co/v1',a:encodeURIComponent((typeof AUDIUS_CFG!=='undefined'&&AUDIUS_CFG.appName)||'xzon')});
+async function fSongs(q){const src=[SRC.LOCAL].concat(typeof OL_FULL!=='undefined'?OL_FULL:[SRC.AUDIUS,SRC.JAMENDO]),out=await SXS.run(q,{sources:src});if(out.stale)return null;const loc=(out.results||[]).filter(r=>r.fromLibrary);let on=[];try{on=olList(out).filter(r=>!r.fromLibrary)}catch(e){}return loc.slice(0,10).concat(on).slice(0,20)}
+async function fArtists(q){let list=[],pics=[];try{list=(window.XZMeta&&XZMeta.searchArtists?await XZMeta.searchArtists(q,{channel:'sx',limit:8}):null)||[]}catch(e){}
+ try{const j=await J('https://api.deezer.com/search/artist?limit=8&q='+encodeURIComponent(q),'jp');pics=(j&&j.data)||[]}catch(e){}
+ const pm=new Map(pics.map(p=>[nk(p.name),p.picture_medium||p.picture||'']));
+ let out=list.map(a=>({id:a.itunesId,name:a.name,img:pm.get(nk(a.name))||''}));
+ if(!out.length)out=pics.slice(0,6).map(p=>({id:'',name:p.name,img:p.picture_medium||''}));return out.slice(0,8)}
+async function fAlbums(q){const j=await J('https://itunes.apple.com/search?country=US&limit=12&entity=album&term='+encodeURIComponent(q));return((j&&j.results)||[]).filter(x=>x.collectionId&&x.collectionName).map(x=>{const n=String(x.collectionName),k=/ - Single$/i.test(n)?'Single':/ - EP$/i.test(n)?'EP':'Album';return{id:String(x.collectionId),title:n.replace(/\s+-\s+(Single|EP)$/i,''),artist:x.artistName||'',img:String(x.artworkUrl100||'').replace(/\/\d+x\d+(bb)?\.(jpg|jpeg|png|webp)(\?.*)?$/i,'/300x300bb.$2'),year:(x.releaseDate||'').slice(0,4),kind:k}})}
+async function fPlaylists(q){const a=AUD(),j=await J(a.b+'/playlists/search?limit=12&app_name='+a.a+'&query='+encodeURIComponent(q),'cors');return((j&&j.data)||[]).filter(x=>x&&x.id!=null&&x.playlist_name&&!x.is_album&&(Number(x.track_count)||0)>=2).map(x=>({id:String(x.id),name:x.playlist_name,creator:(x.user&&(x.user.name||x.user.handle))||'',count:Number(x.track_count)||0,img:(x.artwork&&(x.artwork['480x480']||x.artwork['150x150']))||'',pop:(x.favorite_count||0)+(x.repost_count||0)})).sort((a,b)=>b.pop-a.pop).slice(0,8)}
+/* ---------- markup ---------- */
+const artH=(img,cls,txt)=>{const u=cssUrl(img);return'<div class="art'+(cls?' '+cls:'')+'" style="'+(u?"background-image:url('"+u+"');background-size:cover;background-position:center":'background:hsl('+hue(txt)+' 40% 42%)')+'">'+(u?'':esc((String(txt||'♫').trim()[0]||'♫').toUpperCase()))+'</div>'};
+const songArt=r=>{let img=r.art;try{const t=T.get(r.id);if(!img&&t&&t.ext&&t.ext.art)img=t.ext.art;if(!img&&t){return'<div class="art" style="'+tint(t)+'">'+lt(t)+'</div>'}}catch(e){}return artH(img,'',r.title)};
+const row=(act,i,art,title,sub)=>'<div class="row sx-r" data-act="'+act+'" data-i="'+i+'" role="button" tabindex="0">'+art+'<div class="rm"><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></div></div>';
+const songRow=(r,i)=>row('sxSong',i,songArt(r),r.title,'Song · '+(r.artist||'Unknown artist'));
+const artistRow=(a,i)=>row('sxArtist',i,artH(a.img,'rnd',a.name),a.name,'Artist');
+const albumRow=(a,i)=>row('sxAlbum',i,artH(a.img,'',a.title),a.title,a.kind+' · '+a.artist+(a.year?' · '+a.year:''));
+const plRow=(p,i)=>row('sxPl',i,artH(p.img,'',p.name),p.name,'Playlist · '+(p.creator||'Audius'));
+const sec=(t,html,more)=>html?'<div class="sx-sec"><h2>'+t+'</h2>'+(more?'<button class="sx-more" data-act="sxF" data-f="'+more+'">Show all</button>':'')+'</div>'+html:'';
+const gm=()=>{const q=nk(SX.q);return q?GEN.filter(g=>nk(g[0]).includes(q)||nk(g[1]).includes(q)||q.includes(nk(g[0]))):[]};
+const tile=g=>'<button class="sx-tile" style="--h:'+g[2]+'" data-act="sxQ" data-q="'+esc(g[1])+'">'+esc(g[0])+'</button>';
+function top(){const n=nk(SX.q),S=SX.songs,R=SX.res,a=R.artists[0],s=S[0],al=R.albums[0],p=R.playlists[0];let t=null;
+ if(a&&(nk(a.name)===n||nk(a.name).startsWith(n)))t='a';else if(s&&nk(s.title).includes(n))t='s';else if(al&&nk(al.title).startsWith(n))t='b';else t=a?'a':s?'s':al?'b':p?'p':null;
+ if(!t)return'';const m={a:['sxArtist',artH(a&&a.img,'top rnd',a&&a.name),a&&a.name,'Artist',''],s:['sxSong',s&&songArt(s).replace('class="art','class="art top'),s&&s.title,'Song',s&&s.artist],b:['sxAlbum',al&&artH(al.img,'top',al.title),al&&al.title,al&&al.kind,al&&al.artist],p:['sxPl',p&&artH(p.img,'top',p.name),p&&p.name,'Playlist',p&&p.creator]}[t];
+ return'<div class="sx-sec"><h2>Top result</h2></div><div class="sx-top" data-act="'+m[0]+'" data-i="0" role="button" tabindex="0">'+m[1]+'<div class="sx-tt">'+esc(m[2])+'</div><div class="sx-ts"><span class="sx-pill">'+m[3]+'</span><span>'+esc(m[4])+'</span></div>'+(t==='s'?'<button class="sx-play" data-act="sxSong" data-i="0" aria-label="Play">'+SVG(I.pl,22)+'</button>':'')+'</div>'}
+function chips(){const fx=SX.fx?' fx':'';SX.fx=0;if(SX.f!=='all'){const l=FL.find(x=>x[0]===SX.f)[1];return'<div class="chips chips-sel'+fx+'"><button class="chip-x" data-act="sxFx" aria-label="Clear filter">'+SVG(I.x,16)+'</button><button class="chip on" data-act="sxFx" aria-pressed="true">'+l+'</button></div>'}
+ return'<div class="chips'+fx+'">'+FL.map(x=>'<button class="chip" data-act="sxF" data-f="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>'}
+function results(){const R=SX.res,S=SX.songs,f=SX.f,G=gm(),none=!S.length&&!R.artists.length&&!R.albums.length&&!R.playlists.length&&!G.length;
+ if(none)return SX.loading?XK.rows(6):'<div class="sx-none"><b>No results found for “'+esc(SX.q.trim())+'”</b><small class="mu">Check the spelling, or try a different word.</small></div>';
+ const L=(a,fn,n)=>a.slice(0,n).map(fn).join(''),all=f==='all',N=all?4:99,ld=SX.loading?XK.rows(2):'';
+ const gt=G.length?'<div class="sx-grid">'+G.slice(0,all?4:99).map(tile).join('')+'</div>':'';
+ if(f==='songs')return(L(S,songRow,99)||'<p class="mu">No songs found.</p>')+ld;
+ if(f==='artists')return(L(R.artists,artistRow,99)||'<p class="mu">No artists found.</p>')+ld;
+ if(f==='albums')return(L(R.albums,albumRow,99)||'<p class="mu">No albums found.</p>')+ld;
+ if(f==='playlists')return(L(R.playlists,plRow,99)||'<p class="mu">No playlists found.</p>')+ld;
+ if(f==='genres')return(gt||'<p class="mu">No genres or moods match.</p>');
+ return top()+sec('Songs',L(S,songRow,N),S.length>N?'songs':'')+sec('Artists',L(R.artists,artistRow,3),R.artists.length>3?'artists':'')+sec('Albums',L(R.albums,albumRow,3),R.albums.length>3?'albums':'')+sec('Playlists',L(R.playlists,plRow,3),R.playlists.length>3?'playlists':'')+sec('Genres &amp; moods',gt,G.length>4?'genres':'')+ld}
+const hLabel=h=>({q:['⌕','Search'],song:['','Song · '+(h.artist||'')],artist:['','Artist'],album:['','Album · '+(h.artist||'')],playlist:['','Playlist · '+(h.creator||'')]}[h.k]||['','']);
+const hRow=h=>{const k=hkey(h),lb=hLabel(h),title=h.k==='q'?h.t:(h.name||h.title);
+ const art=h.k==='q'?'<div class="art" style="color:var(--mu)">'+SVG(I.s,22)+'</div>':artH(h.img,h.k==='artist'?'rnd':'',title);
+ return'<div class="row sx-h" data-act="sxHist" data-hk="'+esc(k)+'" role="button" tabindex="0">'+art+'<div class="rm"><b>'+esc(title)+'</b><small>'+esc(lb[1])+'</small></div><button class="ib sx-ib" data-act="sxHx" data-hk="'+esc(k)+'" aria-label="Remove from search history">'+SVG(I.x,20)+'</button></div>'};
+const landing=()=>(HIST.length?'<div class="sx-sec"><h2>Recent searches</h2></div><div id="sx-hist">'+HIST.map(hRow).join('')+'</div><button class="btn g sx-clr" data-act="sxHclr">Clear recent searches</button>':'')+'<div class="sx-sec"><h2>Browse all</h2></div><div class="sx-grid">'+GEN.map(tile).join('')+'</div>';
+function plDetail(){const p=SX.pl,tr=p.tracks;return'<div class="sx-pd">'+artH(p.img,'big',p.name)+'<h2>'+esc(p.name)+'</h2><small>'+esc(p.creator||'Audius')+' · '+p.count+' songs</small><div class="bar"><button class="btn" data-act="sxPlPlay" '+(tr&&tr.length?'':'disabled')+'>Play</button></div></div>'+(p.err?'<p class="mu" style="text-align:center">'+esc(p.err)+'</p><button class="btn g sx-clr" data-act="sxPlRetry">Try again</button>':!tr?XK.rows(6):tr.map((t,i)=>row('sxPlSong',i,artH(t.ext&&t.ext.art,'',t.title),t.title,t.artist||'Unknown artist')).join(''))}
+function paint(){const c=$q('#sx-chips'),b=$q('#sx-body');if(!c||!b)return;if(SX.pl){c.innerHTML='';b.innerHTML=plDetail();return}c.innerHTML=SX.q.trim()?chips():'';b.innerHTML=SX.q.trim()?results():landing()}
+function mount(){const m=$q('#main');if(!m)return;try{document.body.classList.remove('hd-lib','hd-s')}catch(e){}m.dataset.view='search';
+ m.innerHTML='<div class="hd hd-searching"><div class="hd-sbar">'+SVG(I.s,20)+'<input id="sq" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" aria-label="Search" placeholder="What do you want to listen to?" value="'+esc(SX.q)+'"><button type="button" class="hd-x" data-act="sxBack" aria-label="Close search">'+SVG(I.x,18)+'</button></div></div><div id="sx"><div id="sx-chips"></div><div id="sx-body"></div></div>';
+ paint();m.scrollTop=SX.sc||0;if(SX.focus){SX.focus=0;setTimeout(()=>{const i=$q('#sq');if(i)i.focus({preventScroll:true})},60)}}
+const _rv=renderViewNow;renderViewNow=function(){if(view==='search'){mount();return}return _rv.apply(this,arguments)};
+/* ---------- search flow ---------- */
+function setQ(v){SX.q=v;SX.pl=null;SX.f=SX.f;const x=$q('.sx-x');if(x)x.hidden=!v;clearTimeout(SX.t);SX.tok++;SX.songs=[];SX.res={artists:[],albums:[],playlists:[]};if(!v.trim()){SX.loading=false;SX.f='all';paint();return}SX.loading=true;paint();SX.t=setTimeout(run,320)}
+function run(){const q=String(SX.q).replace(/\s+/g,' ').trim().slice(0,100);if(!q)return;const tok=++SX.tok;let left=4;
+ const fin=()=>{if(--left===0&&tok===SX.tok){SX.loading=false;paint()}};
+ const go=(p,set)=>p.then(v=>{if(tok!==SX.tok||!v)return;set(v);paint()}).catch(()=>{}).then(fin);
+ go(fSongs(q),v=>{SX.songs=v});go(fArtists(q),v=>{SX.res.artists=v});go(fAlbums(q),v=>{SX.res.albums=v});go(fPlaylists(q),v=>{SX.res.playlists=v})}
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='sq')setQ(e.target.value)});
+document.addEventListener('keydown',e=>{const t=e.target;if(!t||t.id!=='sq')return;if(e.key==='Enter'){const q=t.value.trim();if(q.length>1)addH({k:'q',t:q});t.blur()}else if(e.key==='Escape')ACT.sxBack()});
+const setInput=v=>{const i=$q('#sq');if(i)i.value=v;setQ(v)};
+const keep=()=>{SX.sc=($q('#main')||{}).scrollTop||0};
+/* ---------- opening things ---------- */
+function openArtist(a){addH({k:'artist',id:a.id,name:a.name,img:a.img});keep();if(window.XZArtist)XZArtist.open(a.id||a.name)}
+function openAlbum(a){addH({k:'album',id:a.id,title:a.title,artist:a.artist,img:a.img});keep();if(window.XZAlbum)XZAlbum.open(a.id,{album:{id:a.id,title:a.title,artist:a.artist,year:a.year,art:a.img}})}
+async function loadPl(p){p.err='';p.tracks=null;paint();try{const a=AUD(),j=await J(a.b+'/playlists/'+encodeURIComponent(p.id)+'/tracks?limit=100&app_name='+a.a,'cors');const tr=((j&&j.data)||[]).map((x,i)=>{try{const raw=audiusToRaw(x,i),rr=raw&&makeResult(raw,SRC.AUDIUS,false);return rr?resultToTrack(rr):null}catch(e){return null}}).filter(t=>t&&t.id&&t.ext).map(t=>{const o=T.get(t.id);if(o)return o;t.ext.temp=1;T.set(t.id,t);if(t.ext.art)ART.set(t.id,t.ext.art);return t});if(!tr.length)throw new Error('No playable songs in this playlist.');if(SX.pl!==p)return;p.tracks=tr}catch(e){if(SX.pl!==p)return;p.err=String(e&&e.message||'Could not load this playlist.')}paint()}
+function openPl(p){addH({k:'playlist',id:p.id,name:p.name,creator:p.creator,count:p.count,img:p.img});keep();SX.pl=Object.assign({},p);SX.pl.tracks=null;paint();const m=$q('#main');if(m)m.scrollTop=0;loadPl(SX.pl)}
+function playSong(i){const list=SX.songs,hit=list[i];if(!hit)return;
+ if(navigator.onLine===false&&!T.has(hit.id)&&!(typeof dlFindLibrary==='function'&&dlFindLibrary(hit.src,hit.pid))){toast("You're offline. Online tracks need a connection.");return}
+ addH({k:'song',title:hit.title,artist:hit.artist,img:hit.art,t:hit.title+' '+hit.artist});
+ const ids=[];let idx=-1;list.forEach((r,n)=>{let t=T.get(r.id)||(typeof dlFindLibrary==='function'&&dlFindLibrary(r.src,r.pid));if(!t){t=resultToTrack(r);if(!t)return;if(t.ext)delete t.ext.rank,t.ext.temp=1;if(t.ext&&t.ext.art)ART.set(t.id,t.ext.art);T.set(t.id,t)}ids.push(t.id);if(n===i)idx=ids.length-1});if(idx>=0)playQ(ids,idx)}
+const I_=e=>+e.dataset.i;
+Object.assign(ACT,{
+ sxBack(){if(SX.pl){SX.pl=null;paint();return}go('home')},
+ sxClr(){setInput('');const i=$q('#sq');if(i)i.focus()},
+ sxSong(e){playSong(I_(e))},
+ sxArtist(e){const a=SX.res.artists[I_(e)];if(a)openArtist(a)},
+ sxAlbum(e){const a=SX.res.albums[I_(e)];if(a)openAlbum(a)},
+ sxPl(e){const p=SX.res.playlists[I_(e)];if(p)openPl(p)},
+ sxQ(e){SX.f='all';setInput(e.dataset.q||'')},
+ sxF(e){const f=e.dataset.f,row=e.closest('.chips'),go_=()=>{SX.f=f;SX.fx=1;paint()};if(row&&!row.classList.contains('chips-sel')&&!reduced()){row.classList.add('chips-leave');e.classList.add('picked');setTimeout(go_,130)}else go_()},
+ sxFx(e){const row=e.closest('.chips'),go_=()=>{SX.f='all';SX.fx=1;paint()};if(row&&!reduced()){row.classList.add('chips-leave');setTimeout(go_,130)}else go_()},
+ sxHist(e){const h=HIST.find(x=>hkey(x)===e.dataset.hk);if(!h)return;
+  if(h.k==='q'||h.k==='song'){addH(h);SX.f='all';setInput(h.t)}else if(h.k==='artist')openArtist(h);else if(h.k==='album')openAlbum(h);else if(h.k==='playlist')openPl(h)},
+ sxHx(e){const row=e.closest('.sx-h');if(row)collapse(row,()=>dropH(e.dataset.hk,row))},
+ sxHclr(){HIST=[];saveH();paint()},
+ sxPlPlay(){const p=SX.pl;if(p&&p.tracks&&p.tracks.length)playQ(p.tracks.map(t=>t.id),0)},
+ sxPlSong(e){const p=SX.pl;if(p&&p.tracks)playQ(p.tracks.map(t=>t.id),I_(e))},
+ sxPlRetry(){if(SX.pl)loadPl(SX.pl)}});
+const _hs=ACT.hdsearch;
+ACT.hdsearch=function(){if(view==='home'&&!$q('#main>.hd .bk')){SX.q='';SX.f='all';SX.pl=null;SX.songs=[];SX.res={artists:[],albums:[],playlists:[]};SX.loading=false;SX.sc=0;SX.focus=1;SX.tok++;go('search');return}return _hs.apply(this,arguments)};
+/* Home suggestions / genre cards / "Discover music" now search in this screen; they no longer write into the Library's own search state. */
+ACT.homeSearch=function(e){const q=String((e&&e.dataset&&e.dataset.query)||'').replace(/\s+/g,' ').trim().slice(0,100);if(!q)return;SX.q=q;SX.f='all';SX.pl=null;SX.sc=0;SX.focus=0;SX.songs=[];SX.res={artists:[],albums:[],playlists:[]};SX.tok++;SX.loading=true;go('search');clearTimeout(SX.t);run()};
+/* ---------- swipe-left to remove: same gesture, thresholds and animations as removing a song from a playlist ---------- */
+const ICON_RM='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>';
+function dropH(hk,row){HIST=HIST.filter(x=>hkey(x)!==hk);saveH();try{toast('Removed from search history')}catch(e){}if(row&&row.isConnected)row.remove();if(!HIST.length)paint()}
+function collapse(row,cb){const fast=reduced(),h=row.offsetHeight;row.style.height=h+'px';row.style.minHeight='0';void row.offsetHeight;row.style.transition='height '+(fast?.08:.18)+'s ease,opacity '+(fast?.08:.18)+'s,margin '+(fast?.08:.18)+'s';row.style.height='0';row.style.opacity='0';row.style.marginTop='0';row.style.marginBottom='0';row.style.padding='0';row.style.overflow='hidden';setTimeout(cb,fast?90:190)}
+let sw=null,sup=0;
+document.addEventListener('click',e=>{if(Date.now()<sup&&e.target.closest&&e.target.closest('.sx-h')){e.preventDefault();e.stopPropagation()}},true);
+document.addEventListener('pointerdown',e=>{if(view!=='search')return;if(e.pointerType==='mouse'&&e.button!==0)return;if(e.target.closest('button,input,a'))return;const row=e.target.closest&&e.target.closest('.sx-h');if(!row)return;
+ sw={row,id:e.pointerId,x0:e.clientX,y0:e.clientY,dx:0,x:0,on:false,armed:false,w:row.getBoundingClientRect().width,lx:e.clientX,lt:performance.now(),v:0}},true);
+function prep(s){const r=s.row;if(r.querySelector(':scope>.swfg'))return;const fg=document.createElement('div');fg.className='swfg';while(r.firstChild)fg.appendChild(r.firstChild);const bg=document.createElement('div');bg.className='swbg';bg.innerHTML=ICON_RM;r.appendChild(bg);r.appendChild(fg);r.classList.add('swiping','sw-rm');s.fg=fg;s.bg=bg;s.T=Math.max(88,s.w*.28)}
+function unwrap(s){const r=s.row;if(!r.isConnected||!s.fg)return;while(s.fg.firstChild)r.insertBefore(s.fg.firstChild,s.fg);s.fg.remove();s.bg.remove();r.classList.remove('swiping','armed','sw-rm')}
+document.addEventListener('pointermove',e=>{if(!sw||e.pointerId!==sw.id)return;const dx=e.clientX-sw.x0,dy=e.clientY-sw.y0;
+ if(!sw.on){if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){sw=null;return}if(dx<-10&&Math.abs(dx)>Math.abs(dy)*1.2){sw.on=true;prep(sw);sw.fg.style.transition='none';try{sw.row.setPointerCapture(e.pointerId)}catch(_){}}else return}
+ const now=performance.now();if(now>sw.lt){sw.v=(e.clientX-sw.lx)/(now-sw.lt);sw.lx=e.clientX;sw.lt=now}
+ let d=-dx;if(d<0)d=d*.12;const T_=sw.T,x=d<=T_?d:T_+(d-T_)*.4;sw.dx=dx;sw.x=x;
+ sw.fg.style.transform='translate3d('+(-x)+'px,0,0)';sw.bg.style.width=Math.max(0,x)+'px';sw.bg.style.opacity=String(Math.min(1,x/(T_*.5)));
+ const arm=d>T_;if(arm!==sw.armed){sw.armed=arm;sw.row.classList.toggle('armed',arm);if(arm&&navigator.vibrate)try{navigator.vibrate(8)}catch(_){}}
+ e.preventDefault()},{passive:false});
+function end(e){if(!sw||e.pointerId!==sw.id)return;const s=sw;sw=null;if(!s.on)return;sup=Date.now()+350;try{s.row.releasePointerCapture(e.pointerId)}catch(_){}
+ const fling=Math.abs(s.v)>.8&&s.v<0&&Math.abs(s.dx)>40,act=e.type==='pointerup'&&(s.armed||fling),fast=reduced();
+ if(!act){s.fg.style.transition='transform '+(fast?.1:.5)+'s cubic-bezier(.34,1.56,.64,1)';s.fg.style.transform='';s.bg.style.transition='width '+(fast?.1:.3)+'s ease,opacity .2s';s.bg.style.width='0';s.bg.style.opacity='0';setTimeout(()=>unwrap(s),fast?120:520);return}
+ const hk=s.row.dataset.hk;s.fg.style.transition='transform '+(fast?.1:.2)+'s ease-in';s.fg.style.transform='translate3d('+(-(s.w+20))+'px,0,0)';s.bg.style.width=s.w+'px';s.bg.style.opacity='1';
+ setTimeout(()=>collapse(s.row,()=>dropH(hk,s.row)),fast?100:200)}
+document.addEventListener('pointerup',end,true);document.addEventListener('pointercancel',end,true);
+}catch(err){console.warn('X.ZON search screen',err)}})();
 </script>
 </body></html>
 
